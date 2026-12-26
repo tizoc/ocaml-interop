@@ -6,7 +6,10 @@ use ocaml_interop::{
     OCamlFloatArray, OCamlInt, OCamlInt32, OCamlInt64, OCamlList, OCamlRuntime, OCamlUniformArray,
     ToOCaml,
 };
-use std::{thread, time};
+use std::{
+    sync::atomic::{AtomicUsize, Ordering},
+    thread, time,
+};
 
 #[derive(FromOCaml)]
 enum Movement {
@@ -297,6 +300,26 @@ pub fn rust_should_panic_with_message(
     if should_panic {
         panic!("{message}");
     }
+}
+
+static DROPPED_PAYLOADS: AtomicUsize = AtomicUsize::new(0);
+
+struct CustomPayload;
+
+impl Drop for CustomPayload {
+    fn drop(&mut self) {
+        DROPPED_PAYLOADS.fetch_add(1, Ordering::SeqCst);
+    }
+}
+
+#[ocaml_interop::export]
+pub fn rust_panic_with_custom_payload(_cr: &mut OCamlRuntime, _unit: OCaml<()>) {
+    std::panic::panic_any(CustomPayload);
+}
+
+#[ocaml_interop::export]
+pub fn rust_dropped_payloads(_cr: &mut OCamlRuntime, _unit: OCaml<()>) -> OCaml<OCamlInt> {
+    unsafe { OCaml::of_i64_unchecked(DROPPED_PAYLOADS.load(Ordering::SeqCst) as i64) }
 }
 
 #[ocaml_interop::export]

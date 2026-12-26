@@ -261,7 +261,7 @@ pub mod internal {
     pub use crate::runtime::internal::{recover_runtime_handle, recover_runtime_handle_mut};
     pub use ocaml_boxroot_sys::boxroot_teardown;
     pub use ocaml_sys::caml_hash_variant;
-    use std::ffi::CString;
+    use std::borrow::Cow;
 
     // To bypass ocaml_sys::int_val unsafe declaration
     pub fn int_val(val: super::RawOCaml) -> isize {
@@ -331,50 +331,41 @@ pub mod internal {
         }
     }
 
+    /// Raises an OCaml exception for a Rust panic caught by the `#[export]` macro.
+    ///
+    /// It is the custom exception registered on the OCaml side (e.g., `RustPanic of string`), or
+    /// `Failure` if there isn't any. The argument is the message of the panic.
+    ///
     /// # Safety
-    /// This function is intended to be called from the `#[export]` macro when a Rust panic is caught.
-    /// It attempts to raise a custom OCaml exception (e.g., `RustPanic of string`) with the provided message.
-    /// If the custom exception is not registered on the OCaml side, it falls back to `caml_failwith`.
-    /// This function will likely not return to the Rust caller in the traditional sense,
-    /// as it transfers control to the OCaml runtime's exception handling mechanism.
+    ///
     /// The OCaml runtime must be initialized, and the current thread must hold the domain lock.
-    pub unsafe fn raise_rust_panic_exception(msg: &str) {
-        let c_msg = CString::new(msg).unwrap_or_else(|_| {
-            CString::new("Rust panic: Invalid message content (e.g., null bytes)").unwrap()
-        });
-
-        match get_rust_panic_exception_constructor() {
-            Some(rust_panic_exn_constructor) => {
-                // Raise the custom OCaml exception `RustPanic "message"`.
-                ocaml_sys::caml_raise_with_string(
-                    rust_panic_exn_constructor,
-                    c_msg.as_ptr() as *const ocaml_sys::Char,
-                );
-            }
-            None => {
-                // Fallback to caml_failwith if the custom exception is not found.
-                ocaml_sys::caml_failwith(c_msg.as_ptr() as *const ocaml_sys::Char);
-            }
-        }
-
-        // caml_raise_with_string or caml_failwith should not return. If they do, it's an issue.
-        std::process::abort(); // As a last resort if OCaml exception raising returns.
-    }
-
+    ///
+    /// This function doesn't return: it jumps to the OCaml exception handler without running the
+    /// destructors of what is in the stack. No Rust frame that owns something can be in between.
     pub unsafe fn process_panic_payload_and_raise_ocaml_exception(
         panic_payload: Box<dyn ::std::any::Any + Send>,
     ) {
-        let msg = if let Some(s) = panic_payload.downcast_ref::<&str>() {
-            *s
-        } else if let Some(s) = panic_payload.downcast_ref::<String>() {
-            s.as_str()
-        } else {
-            "Rust panic occurred, but unable to extract panic message."
+        let msg: Cow<'static, str> = match panic_payload.downcast::<String>() {
+            Ok(msg) => Cow::Owned(*msg),
+            Err(panic_payload) => match panic_payload.downcast_ref::<&'static str>() {
+                Some(msg) => Cow::Borrowed(*msg),
+                None => Cow::Borrowed("Rust panic occurred, but unable to extract panic message."),
+            },
         };
-        raise_rust_panic_exception(msg);
-        unreachable!(
-            "raise_rust_panic_exception should have already transferred control or aborted."
+        let ocaml_msg = ocaml_sys::caml_alloc_initialized_string(
+            msg.len(),
+            msg.as_ptr() as *const ocaml_sys::Char,
         );
+        // Would be leaked otherwise, see above
+        drop(msg);
+
+        match get_rust_panic_exception_constructor() {
+            Some(constructor) => ocaml_sys::caml_raise_with_arg(constructor, ocaml_msg),
+            None => ocaml_sys::caml_failwith_value(ocaml_msg),
+        }
+
+        // Neither of those functions return
+        std::process::abort();
     }
 }
 

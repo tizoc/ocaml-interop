@@ -71,6 +71,8 @@ module Rust = struct
     int -> int -> int -> int -> int -> int -> int -> int
     = "rust_rust_add_7ints_byte" "rust_rust_add_7ints"
   external rust_should_panic_with_message : string -> bool -> unit = "rust_should_panic_with_message"
+  external panic_with_custom_payload : unit -> unit = "rust_panic_with_custom_payload"
+  external dropped_payloads : unit -> int = "rust_dropped_payloads"
   external panic_while_releasing_lock : string -> bool -> unit = "rust_panic_while_releasing_lock"
 end
 
@@ -250,6 +252,19 @@ let test_rust_panic_exception_moved_by_gc () =
       check_panic "after compaction";
       ignore (Sys.opaque_identity garbage))
 
+let test_rust_panic_with_null_bytes () =
+  let message = "null \000 bytes \000" in
+  Alcotest.check_raises "The message is preserved" (RustPanic message)
+    (fun () -> Rust.rust_should_panic_with_message message true)
+
+(* Raising an exception skips the destructors of the Rust values in the stack *)
+let test_rust_panic_payload_is_dropped () =
+  let before = Rust.dropped_payloads () in
+  Alcotest.check_raises "Panic with a payload that isn't a string"
+    (RustPanic "Rust panic occurred, but unable to extract panic message.")
+    Rust.panic_with_custom_payload;
+  Alcotest.(check int) "Dropped payloads" 1 (Rust.dropped_payloads () - before)
+
 let test_panic_while_releasing_lock () =
   let panic_message = "Testing panic during lock release" in
   Alcotest.check_raises
@@ -332,6 +347,10 @@ let () =
           test_case "Rust.rust_should_panic_with_message" `Quick test_rust_panic_with_message;
           test_case "Rust.panic_exception_moved_by_gc" `Quick
             test_rust_panic_exception_moved_by_gc;
+          test_case "Rust.panic_with_null_bytes" `Quick
+            test_rust_panic_with_null_bytes;
+          test_case "Rust.panic_payload_is_dropped" `Quick
+            test_rust_panic_payload_is_dropped;
           test_case "Rust.panic_while_releasing_lock" `Quick test_panic_while_releasing_lock;
         ] );
     ];
