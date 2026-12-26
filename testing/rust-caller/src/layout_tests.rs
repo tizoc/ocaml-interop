@@ -1011,3 +1011,30 @@ mod recursive_targets {
         });
     }
 }
+
+#[test]
+fn test_tags_are_the_same_as_the_ones_of_ocaml() {
+    extern "C" {
+        fn caml_hash_variant(tag: *const std::ffi::c_char) -> ocaml_interop::RawOCaml;
+    }
+
+    let long_name = "Name".repeat(50);
+    let tags = ["", "A", "a", "Ok", "RotateLeft", "Élan", "été", &long_name];
+    let numbered = (0..1000).map(|n| format!("Tag_{n}"));
+    let (negative, positive): (Vec<_>, Vec<_>) = tags
+        .into_iter()
+        .map(str::to_owned)
+        .chain(numbered)
+        .map(|tag| {
+            let value = ocaml_interop::internal::hash_variant(&tag);
+            let c_tag = std::ffi::CString::new(tag).unwrap();
+            assert_eq!(
+                value,
+                unsafe { caml_hash_variant(c_tag.as_ptr()) },
+                "{c_tag:?}"
+            );
+            value
+        })
+        .partition(|value| *value < 0);
+    assert!(!negative.is_empty() && !positive.is_empty());
+}

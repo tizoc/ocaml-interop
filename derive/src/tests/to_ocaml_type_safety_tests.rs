@@ -202,7 +202,7 @@ fn test_polymorphic_enum_with_enum_kind() {
         "Should handle WithPayload variant"
     );
     assert!(
-        actual_impl_str.contains("caml_hash_variant"),
-        "Should use caml_hash_variant for polymorphic variants"
+        actual_impl_str.contains("hash_variant"),
+        "Should use hash_variant for polymorphic variants"
     );
 }

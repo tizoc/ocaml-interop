@@ -281,11 +281,25 @@ pub mod internal {
     };
     pub use crate::runtime::internal::local_runtime_handle;
     pub use ocaml_boxroot_sys::boxroot_teardown;
-    pub use ocaml_sys::caml_hash_variant;
     // The macros can't use the one that is in scope, because there could be none, or another one
     pub use std::vec;
 
     use std::borrow::Cow;
+
+    /// The value that OCaml uses for the tag of a polymorphic variant. It is the same as the one
+    /// of `caml_hash_variant`, but it is known when the program is compiled.
+    pub const fn hash_variant(name: &str) -> super::RawOCaml {
+        let name = name.as_bytes();
+        let mut hash = 0u32;
+        let mut i = 0;
+        while i < name.len() {
+            hash = hash.wrapping_mul(223).wrapping_add(name[i] as u32);
+            i += 1;
+        }
+        // OCaml only uses 31 bits, to have the same values in 32-bit platforms. The highest one
+        // is the sign, and is lost here to make room for the bit that integers have.
+        ((hash << 1) | 1) as i32 as super::RawOCaml
+    }
 
     // To bypass ocaml_sys::int_val unsafe declaration
     pub fn int_val(val: super::RawOCaml) -> isize {

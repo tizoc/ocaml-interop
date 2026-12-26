@@ -7,9 +7,12 @@ use std::{
     collections::{HashMap, HashSet},
 };
 
-use ocaml_interop::describe::{
-    Constructor, ConstructorArgs, Field, Passing, RecordLayout, Signature, SignatureType, Tag,
-    TypeBody, TypeDecl, TypeExpr,
+use ocaml_interop::{
+    describe::{
+        Constructor, ConstructorArgs, Field, Passing, RecordLayout, Signature, SignatureType, Tag,
+        TypeBody, TypeDecl, TypeExpr,
+    },
+    internal::hash_variant,
 };
 
 use crate::{
@@ -458,7 +461,7 @@ fn check_repeated<'a>(
 fn check_tag_values(tags: &[Tag], type_name: &str) -> Result<(), Error> {
     let mut found = HashMap::new();
     for Tag { name, .. } in tags {
-        if let Some(other) = found.insert(tag_value(name), name) {
+        if let Some(other) = found.insert(hash_variant(name), name) {
             return error(format!(
                 "OCaml uses the same value for the tags `{other}` and `{name}` of the type \
                  `{type_name}`. {RENAME_TAG}"
@@ -466,16 +469,6 @@ fn check_tag_values(tags: &[Tag], type_name: &str) -> Result<(), Error> {
         }
     }
     Ok(())
-}
-
-/// The same as `caml_hash_variant`, that can't be used because the generator is not linked with
-/// the OCaml runtime.
-fn tag_value(name: &str) -> u32 {
-    let hash = name.bytes().fold(0u32, |hash, byte| {
-        hash.wrapping_mul(223).wrapping_add(byte.into())
-    });
-    // OCaml only uses 31 bits, to have the same values in 32-bit platforms
-    hash & 0x7FFF_FFFF
 }
 
 fn with_args(args: Vec<String>, name: &str) -> String {

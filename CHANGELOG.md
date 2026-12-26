@@ -45,6 +45,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   Before, the result was another number. Use `OCaml::of_i64` to handle the error, or `OCamlInt64` for the whole range.
 - **Breaking**: Converting an `OCamlInt` into an `i32` panics if the value doesn't fit. Before, the result was another
   number. Convert it into an `i64` to handle all the values.
+- The values of the tags of polymorphic variants are calculated when the program is compiled, and not the first time that
+  each one is converted.
 
 ### Removed
 

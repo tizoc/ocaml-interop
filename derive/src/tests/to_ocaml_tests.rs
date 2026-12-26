@@ -141,27 +141,15 @@ fn test_to_ocaml_polymorphic_enum_unit_variants() {
                 match self {
                     MyPolyEnum::Answer => {
                         let polytag = {
-                            static mut TAG_HASH: ::ocaml_interop::RawOCaml = 0;
-                            static INIT_TAG_HASH: ::std::sync::Once = ::std::sync::Once::new();
-                            unsafe {
-                                INIT_TAG_HASH.call_once(|| {
-                                    TAG_HASH = ::ocaml_interop::internal::caml_hash_variant("Answer\0".as_ptr());
-                                });
-                                TAG_HASH
-                            }
+                            const TAG_HASH: ::ocaml_interop::RawOCaml = ::ocaml_interop::internal::hash_variant("Answer");
+                            TAG_HASH
                         };
                         unsafe { ::ocaml_interop::OCaml::new(cr, polytag) }
                     }
                     MyPolyEnum::Question => {
                         let polytag = {
-                            static mut TAG_HASH: ::ocaml_interop::RawOCaml = 0;
-                            static INIT_TAG_HASH: ::std::sync::Once = ::std::sync::Once::new();
-                            unsafe {
-                                INIT_TAG_HASH.call_once(|| {
-                                    TAG_HASH = ::ocaml_interop::internal::caml_hash_variant("Question\0".as_ptr());
-                                });
-                                TAG_HASH
-                            }
+                            const TAG_HASH: ::ocaml_interop::RawOCaml = ::ocaml_interop::internal::hash_variant("Question");
+                            TAG_HASH
                         };
                         unsafe { ::ocaml_interop::OCaml::new(cr, polytag) }
                     }
@@ -420,27 +408,15 @@ fn test_to_ocaml_polymorphic_enum_with_payloads() {
                 match self {
                     PolymorphicEnum::Unit => {
                         let polytag = {
-                            static mut TAG_HASH: ::ocaml_interop::RawOCaml = 0;
-                            static INIT_TAG_HASH: ::std::sync::Once = ::std::sync::Once::new();
-                            unsafe {
-                                INIT_TAG_HASH.call_once(|| {
-                                    TAG_HASH = ::ocaml_interop::internal::caml_hash_variant("Unit\0".as_ptr());
-                                });
-                                TAG_HASH
-                            }
+                            const TAG_HASH: ::ocaml_interop::RawOCaml = ::ocaml_interop::internal::hash_variant("Unit");
+                            TAG_HASH
                         };
                         unsafe { ::ocaml_interop::OCaml::new(cr, polytag) }
                     }
                     PolymorphicEnum::Single(ref field0) => {
                         let polytag = {
-                            static mut TAG_HASH: ::ocaml_interop::RawOCaml = 0;
-                            static INIT_TAG_HASH: ::std::sync::Once = ::std::sync::Once::new();
-                            unsafe {
-                                INIT_TAG_HASH.call_once(|| {
-                                    TAG_HASH = ::ocaml_interop::internal::caml_hash_variant("Single\0".as_ptr());
-                                });
-                                TAG_HASH
-                            }
+                            const TAG_HASH: ::ocaml_interop::RawOCaml = ::ocaml_interop::internal::hash_variant("Single");
+                            TAG_HASH
                         };
                         let block_root: ::ocaml_interop::BoxRoot<()> = ::ocaml_interop::BoxRoot::new(unsafe {
                             ::ocaml_interop::OCaml::new(cr, ::ocaml_interop::internal::caml_alloc(2usize, 0))
@@ -456,14 +432,8 @@ fn test_to_ocaml_polymorphic_enum_with_payloads() {
                     }
                     PolymorphicEnum::Multiple(ref field0, ref field1) => {
                         let polytag = {
-                            static mut TAG_HASH: ::ocaml_interop::RawOCaml = 0;
-                            static INIT_TAG_HASH: ::std::sync::Once = ::std::sync::Once::new();
-                            unsafe {
-                                INIT_TAG_HASH.call_once(|| {
-                                    TAG_HASH = ::ocaml_interop::internal::caml_hash_variant("Multiple\0".as_ptr());
-                                });
-                                TAG_HASH
-                            }
+                            const TAG_HASH: ::ocaml_interop::RawOCaml = ::ocaml_interop::internal::hash_variant("Multiple");
+                            TAG_HASH
                         };
 
                         let block_root: ::ocaml_interop::BoxRoot<()> = ::ocaml_interop::BoxRoot::new(unsafe {

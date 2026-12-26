@@ -137,8 +137,8 @@ mod tests {
             "Should handle WithPayload variant"
         );
         assert!(
-            actual_impl_str.contains("caml_hash_variant"),
-            "Should use caml_hash_variant for polymorphic variants"
+            actual_impl_str.contains("hash_variant"),
+            "Should use hash_variant for polymorphic variants"
         );
     }
 
@@ -385,26 +385,14 @@ mod tests {
                         // Compute hashes for unit variants
                         #[allow(non_snake_case)]
                         let hash_of_RotateLeft = {
-                            static mut TAG_HASH: ::ocaml_interop::RawOCaml = 0;
-                            static INIT_TAG_HASH: ::std::sync::Once = ::std::sync::Once::new();
-                            unsafe {
-                                INIT_TAG_HASH.call_once(|| {
-                                    TAG_HASH = ::ocaml_interop::internal::caml_hash_variant("RotateLeft\0".as_ptr());
-                                });
-                                TAG_HASH
-                            }
+                            const TAG_HASH: ::ocaml_interop::RawOCaml = ::ocaml_interop::internal::hash_variant("RotateLeft");
+                            TAG_HASH
                         };
 
                         #[allow(non_snake_case)]
                         let hash_of_RotateRight = {
-                            static mut TAG_HASH: ::ocaml_interop::RawOCaml = 0;
-                            static INIT_TAG_HASH: ::std::sync::Once = ::std::sync::Once::new();
-                            unsafe {
-                                INIT_TAG_HASH.call_once(|| {
-                                    TAG_HASH = ::ocaml_interop::internal::caml_hash_variant("RotateRight\0".as_ptr());
-                                });
-                                TAG_HASH
-                            }
+                            const TAG_HASH: ::ocaml_interop::RawOCaml = ::ocaml_interop::internal::hash_variant("RotateRight");
+                            TAG_HASH
                         };
 
                         // Compare with raw value
@@ -422,25 +410,13 @@ mod tests {
                         // Compute hash for block variant
                         #[allow(non_snake_case)]
                         let hash_of_Step = {
-                            static mut TAG_HASH: ::ocaml_interop::RawOCaml = 0;
-                            static INIT_TAG_HASH: ::std::sync::Once = ::std::sync::Once::new();
-                            unsafe {
-                                INIT_TAG_HASH.call_once(|| {
-                                    TAG_HASH = ::ocaml_interop::internal::caml_hash_variant("Step\0".as_ptr());
-                                });
-                                TAG_HASH
-                            }
+                            const TAG_HASH: ::ocaml_interop::RawOCaml = ::ocaml_interop::internal::hash_variant("Step");
+                            TAG_HASH
                         };
                         #[allow(non_snake_case)]
                         let hash_of_SaveLogMessage = {
-                            static mut TAG_HASH: ::ocaml_interop::RawOCaml = 0;
-                            static INIT_TAG_HASH: ::std::sync::Once = ::std::sync::Once::new();
-                            unsafe {
-                                INIT_TAG_HASH.call_once(|| {
-                                    TAG_HASH = ::ocaml_interop::internal::caml_hash_variant("SaveLogMessage\0".as_ptr());
-                                });
-                                TAG_HASH
-                            }
+                            const TAG_HASH: ::ocaml_interop::RawOCaml = ::ocaml_interop::internal::hash_variant("SaveLogMessage");
+                            TAG_HASH
                         };
 
                         // Compare tag field with expected hash
@@ -678,25 +654,13 @@ mod tests {
                         // Compute hash for block variant
                         #[allow(non_snake_case)]
                         let hash_of_Ok = {
-                            static mut TAG_HASH: ::ocaml_interop::RawOCaml = 0;
-                            static INIT_TAG_HASH: ::std::sync::Once = ::std::sync::Once::new();
-                            unsafe {
-                                INIT_TAG_HASH.call_once(|| {
-                                    TAG_HASH = ::ocaml_interop::internal::caml_hash_variant("Ok\0".as_ptr());
-                                });
-                                TAG_HASH
-                            }
+                            const TAG_HASH: ::ocaml_interop::RawOCaml = ::ocaml_interop::internal::hash_variant("Ok");
+                            TAG_HASH
                         };
                         #[allow(non_snake_case)]
                         let hash_of_Err = {
-                            static mut TAG_HASH: ::ocaml_interop::RawOCaml = 0;
-                            static INIT_TAG_HASH: ::std::sync::Once = ::std::sync::Once::new();
-                            unsafe {
-                                INIT_TAG_HASH.call_once(|| {
-                                    TAG_HASH = ::ocaml_interop::internal::caml_hash_variant("Err\0".as_ptr());
-                                });
-                                TAG_HASH
-                            }
+                            const TAG_HASH: ::ocaml_interop::RawOCaml = ::ocaml_interop::internal::hash_variant("Err");
+                            TAG_HASH
                         };
 
                         // Compare tag field with expected hash
@@ -745,25 +709,13 @@ mod tests {
                         // Compute hash for block variant
                         #[allow(non_snake_case)]
                         let hash_of_Success = {
-                            static mut TAG_HASH: ::ocaml_interop::RawOCaml = 0;
-                            static INIT_TAG_HASH: ::std::sync::Once = ::std::sync::Once::new();
-                            unsafe {
-                                INIT_TAG_HASH.call_once(|| {
-                                    TAG_HASH = ::ocaml_interop::internal::caml_hash_variant("success\0".as_ptr());
-                                });
-                                TAG_HASH
-                            }
+                            const TAG_HASH: ::ocaml_interop::RawOCaml = ::ocaml_interop::internal::hash_variant("success");
+                            TAG_HASH
                         };
                         #[allow(non_snake_case)]
                         let hash_of_Error = {
-                            static mut TAG_HASH: ::ocaml_interop::RawOCaml = 0;
-                            static INIT_TAG_HASH: ::std::sync::Once = ::std::sync::Once::new();
-                            unsafe {
-                                INIT_TAG_HASH.call_once(|| {
-                                    TAG_HASH = ::ocaml_interop::internal::caml_hash_variant("error\0".as_ptr());
-                                });
-                                TAG_HASH
-                            }
+                            const TAG_HASH: ::ocaml_interop::RawOCaml = ::ocaml_interop::internal::hash_variant("error");
+                            TAG_HASH
                         };
 
                         // Compare tag field with expected hash
