@@ -56,6 +56,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Breaking**: `OCaml::nil()` doesn't have a runtime argument anymore, like `OCaml::none()` and `OCaml::unit()`.
 - `BoxRoot` stores immediate values, like integers or `OCaml::nil()`, without creating a root for them, because the GC
   doesn't need it. Rooting them without holding the domain lock works now. Before, it panicked.
+- Converting slices and vectors into OCaml lists is faster, because the elements share one root.
 
 ### Removed
 

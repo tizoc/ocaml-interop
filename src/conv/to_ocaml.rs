@@ -13,6 +13,7 @@ use crate::{
     mlvalues::{
         bigarray::{Array1, BigarrayElt},
         OCamlBytes, OCamlFloat, OCamlInt, OCamlInt32, OCamlInt64, OCamlList, FALSE, NONE, TRUE,
+        UNIT,
     },
     runtime::OCamlRuntime,
     value::OCaml,
@@ -258,9 +259,11 @@ where
 {
     fn to_ocaml<'a>(&self, cr: &'a mut OCamlRuntime) -> OCaml<'a, OCamlList<OCamlA>> {
         let mut result = BoxRoot::new(OCaml::nil());
+        // It is replaced by each one of the elements, to not create a root for each of them
+        let mut element = BoxRoot::new(unsafe { OCaml::new(cr, UNIT) });
         for elt in self.iter().rev() {
-            let ov = elt.to_boxroot(cr);
-            let cons = alloc_cons(cr, &ov, &result);
+            element.keep(elt.to_ocaml(cr));
+            let cons = alloc_cons(cr, &element, &result);
             result.keep(cons);
         }
         cr.get(&result)
