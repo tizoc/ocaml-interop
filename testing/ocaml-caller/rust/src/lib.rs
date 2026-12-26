@@ -64,9 +64,32 @@ pub fn rust_twice_boxed_i32(cr: &mut OCamlRuntime, num: OCaml<OCamlInt32>) -> OC
     result.to_ocaml(cr)
 }
 
-#[ocaml_interop::export]
-pub fn rust_add_unboxed_floats_noalloc(_cr: &mut OCamlRuntime, num: f64, num2: f64) -> f64 {
-    num * num2
+#[ocaml_interop::export(noalloc)]
+pub fn rust_add_unboxed_floats_noalloc(_cr: &OCamlRuntime, num: f64, num2: f64) -> f64 {
+    num + num2
+}
+
+/// A type that needs an OCaml `float` for its conversion, unlike `f64`.
+struct Meters(f64);
+
+unsafe impl FromOCaml<OCamlFloat> for Meters {
+    fn from_ocaml(v: OCaml<OCamlFloat>) -> Self {
+        Meters(v.to_rust())
+    }
+}
+
+#[derive(FromOCaml)]
+struct Distances {
+    #[ocaml(as_ = "OCamlFloat")]
+    first: Meters,
+    #[ocaml(as_ = "OCamlFloat")]
+    second: Meters,
+}
+
+#[ocaml_interop::export(noalloc)]
+pub fn rust_total_distance_noalloc(_cr: &OCamlRuntime, distances: OCaml<Distances>) -> f64 {
+    let distances: Distances = distances.to_rust();
+    distances.first.0 + distances.second.0
 }
 
 #[ocaml_interop::export]

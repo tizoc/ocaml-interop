@@ -23,7 +23,7 @@ use crate::{
 };
 
 extern "C" {
-    fn caml_alloc_shr(wosize: ocaml_sys::Size, tag: ocaml_sys::Tag) -> RawOCaml;
+    fn caml_alloc_shr_noexc(wosize: ocaml_sys::Size, tag: ocaml_sys::Tag) -> RawOCaml;
 }
 
 /// Tells at compile time if `T`, the OCaml type of a record field, is `float`.
@@ -107,7 +107,8 @@ pub unsafe fn float_record_field<R>(record: OCaml<R>, index: usize) -> f64 {
 /// Conversions from OCaml have no access to the OCaml runtime handle, so other
 /// unrooted values can be alive at this point. That rules out any allocation that
 /// can trigger a collection, and this is why the value goes directly into the major
-/// heap.
+/// heap. It also makes this usable in the functions exported as `noalloc`: at most, the
+/// runtime takes note of the need for a major slice, and does it later.
 ///
 /// # Safety
 ///
@@ -119,7 +120,11 @@ pub unsafe fn boxed_float_record_field<'a, R, T>(
 ) -> OCaml<'a, T> {
     let double = float_record_field(record, index);
     let wosize = core::mem::size_of::<f64>() / core::mem::size_of::<RawOCaml>();
-    let raw = caml_alloc_shr(wosize, ocaml_sys::DOUBLE);
+    let raw = caml_alloc_shr_noexc(wosize, ocaml_sys::DOUBLE);
+    if raw == 0 {
+        // Raising an OCaml exception is not an option, because it would skip Rust frames
+        std::alloc::handle_alloc_error(core::alloc::Layout::new::<f64>());
+    }
     caml_sys_store_double_val(raw, double);
     OCaml {
         _marker: PhantomData,

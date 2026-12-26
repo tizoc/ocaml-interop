@@ -34,6 +34,12 @@ module Rust = struct
     = "" "rust_add_unboxed_floats_noalloc"
   [@@unboxed] [@@noalloc]
 
+  type distances = { first : float; second : float }
+
+  external total_distance_noalloc : distances -> (float[@unboxed])
+    = "" "rust_total_distance_noalloc"
+  [@@noalloc]
+
   external increment_bytes : bytes -> int -> bytes = "rust_increment_bytes"
 
   external increment_ints_list : int list -> int list
@@ -102,6 +108,25 @@ let test_add_unboxed_floats_noalloc () =
   Alcotest.(check (float 0.0))
     "Add two unboxed floats" 60.0
     (Rust.add_unboxed_floats_noalloc 10.0 50.0)
+
+let test_total_distance_noalloc () =
+  (* Converting the fields allocates in the major heap, which must not have any
+     effect in the values that OCaml has in registers and in the minor heap *)
+  let total = ref 0.0 in
+  let kept = ref [] in
+  for i = 1 to 500_000 do
+    let first = float_of_int i in
+    let distances = { Rust.first; second = first +. 1.0 } in
+    total := !total +. Rust.total_distance_noalloc distances;
+    if i mod 1000 = 0 then kept := distances :: !kept
+  done;
+  Alcotest.(check (float 0.0)) "Total" 250_001_000_000.0 !total;
+  List.iteri
+    (fun i { Rust.first; second } ->
+      let expected = float_of_int ((500 - i) * 1000) in
+      Alcotest.(check (float 0.0)) "First" expected first;
+      Alcotest.(check (float 0.0)) "Second" (expected +. 1.0) second)
+    !kept
 
 let test_increment_bytes () =
   let expected = Bytes.of_string "1111111111000000" in
@@ -333,6 +358,10 @@ let () =
           test_case "Rust.twice_boxed_i32" `Quick test_twice_boxed_i32;
           test_case "Rust.twice_boxed_float" `Quick test_twice_boxed_float;
           test_case "Rust.twice_unboxed_float" `Quick test_twice_unboxed_float;
+          test_case "Rust.add_unboxed_floats_noalloc" `Quick
+            test_add_unboxed_floats_noalloc;
+          test_case "Rust.total_distance_noalloc" `Quick
+            test_total_distance_noalloc;
           test_case "Rust.increment_bytes" `Quick test_increment_bytes;
           test_case "Rust.increment_ints_list" `Quick test_increment_ints_list;
           test_case "Rust.increment_ints_uniform_array" `Quick
