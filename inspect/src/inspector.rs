@@ -145,8 +145,19 @@ impl ValueInspector {
     unsafe fn inspect_string(raw: RawOCaml) -> ValueRepr {
         // The header has the size in words, and the last byte of the block has the number of
         // unused bytes before it
-        let block_size = wosize_val(raw) * std::mem::size_of::<RawOCaml>();
+        const WORD_SIZE: usize = std::mem::size_of::<RawOCaml>();
+        let block_size = wosize_val(raw) * WORD_SIZE;
+        if block_size == 0 {
+            return ValueRepr::Error {
+                message: "Invalid string: the block is empty".to_string(),
+            };
+        }
         let unused_bytes = *(raw as *const u8).add(block_size - 1) as usize;
+        if unused_bytes >= WORD_SIZE {
+            return ValueRepr::Error {
+                message: format!("Invalid string: the last byte of the block is {unused_bytes}"),
+            };
+        }
         let byte_length = block_size - 1 - unused_bytes;
 
         let bytes = std::slice::from_raw_parts(raw as *const u8, byte_length);
@@ -448,6 +459,11 @@ mod tests {
                 byte_length: expected.len(),
             };
             assert_eq!(inspect_block(STRING, &contents), expected);
+        }
+
+        for contents in [vec![], vec![u64::from_ne_bytes(*b"abc\0\0\0\0\x08")]] {
+            let corrupted = inspect_block(STRING, &contents);
+            assert_eq!(corrupted.type_name(), "error", "{corrupted}");
         }
 
         let invalid = inspect_block(STRING, &[u64::from_ne_bytes(*b"a\xffb\0\0\0\0\x04")]);
