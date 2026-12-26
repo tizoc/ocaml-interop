@@ -18,10 +18,11 @@ pub trait DefaultOCamlMapping {
 
 /// A trait to specify the default Rust type for a given OCaml type.
 ///
-/// Derive macros like `FromOCaml` can use this trait to infer
-/// the Rust representation when an `#[ocaml(as_ = "...")]` attribute is not
-/// explicitly provided for the target Rust type.
-pub trait DefaultRustMapping {
+/// It is the opposite of [`DefaultOCamlMapping`], and it is not used for now: the derive
+/// macros always start from the type of a Rust field, including `FromOCaml`. It is private
+/// for this reason. Note that the derive macros don't implement it for the types of the user.
+#[allow(dead_code)]
+pub(crate) trait DefaultRustMapping {
     /// The default Rust type that this OCaml type maps to.
     type RustType;
 }
