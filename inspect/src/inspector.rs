@@ -5,8 +5,8 @@
 
 use crate::value_repr::{truncate_chars, ValueRepr};
 use ocaml_sys::{
-    field as field_val, is_block, is_long, tag_val, wosize_val, Value as RawOCaml, CLOSURE,
-    DOUBLE_ARRAY, NO_SCAN, STRING, TAG_CONS, TAG_SOME,
+    field as field_val, is_block, is_long, tag_val, wosize_val, Value as RawOCaml, CLOSURE, DOUBLE,
+    DOUBLE_ARRAY, INFIX, NO_SCAN, STRING, TAG_CONS, TAG_SOME,
 };
 use std::fmt;
 
@@ -110,11 +110,18 @@ impl ValueInspector {
             // Double array tag (float array)
             t if t == DOUBLE_ARRAY => Self::inspect_float_array(raw),
 
-            // Closure tag
-            t if t == CLOSURE => ValueRepr::Custom {
+            // Closure tag, and the one for each of the other functions that share a closure
+            t if t == CLOSURE || t == INFIX => ValueRepr::Custom {
                 tag,
                 size,
                 description: "function closure".to_string(),
+            },
+
+            // Double tag (boxed float)
+            t if t == DOUBLE => ValueRepr::Custom {
+                tag,
+                size,
+                description: format!("boxed float {:?}", *(raw as *const f64)),
             },
 
             // Custom blocks (for custom C types, bigarrays, etc.)
@@ -131,18 +138,17 @@ impl ValueInspector {
 
     /// Inspect a string value.
     unsafe fn inspect_string(raw: RawOCaml) -> ValueRepr {
-        // For string blocks, the length is stored in the header
-        // We'll get the word size and estimate the string length
-        let size = wosize_val(raw);
-        let estimated_byte_length = size * std::mem::size_of::<usize>();
+        // The header has the size in words, and the last byte of the block has the number of
+        // unused bytes before it
+        let block_size = wosize_val(raw) * std::mem::size_of::<RawOCaml>();
+        let unused_bytes = *(raw as *const u8).add(block_size - 1) as usize;
+        let byte_length = block_size - 1 - unused_bytes;
 
-        // For safety, we'll just indicate it's a string without trying to read the content
-        // This avoids calling OCaml runtime functions that might not be available
-        let content = format!("<string block, ~{} bytes>", estimated_byte_length);
+        let content = format!("<string block, {} bytes>", byte_length);
 
         ValueRepr::String {
             content,
-            byte_length: estimated_byte_length,
+            byte_length,
         }
     }
 
@@ -383,5 +389,41 @@ mod tests {
             inspect_str("é".repeat(20)).compact(),
             format!("\"{}\"", "é".repeat(20))
         );
+    }
+    #[test]
+    fn test_blocks_that_are_not_scanned() {
+        // A header followed by the contents, like OCaml has them in memory
+        fn inspect_block(tag: u8, contents: &[u64]) -> ValueRepr {
+            let mut block = vec![((contents.len() as u64) << 10) | tag as u64];
+            block.extend_from_slice(contents);
+            let raw = block[1..].as_ptr() as RawOCaml;
+            unsafe { ValueInspector::inspect(raw) }.repr().clone()
+        }
+        fn description(repr: ValueRepr) -> String {
+            match repr {
+                ValueRepr::Custom { description, .. } => description,
+                repr => panic!("unexpected representation: {repr:?}"),
+            }
+        }
+
+        // The last byte tells how much padding there is before it
+        for (len, contents) in [
+            (0, vec![u64::from_le_bytes(*b"\0\0\0\0\0\0\0\x07")]),
+            (3, vec![u64::from_le_bytes(*b"abc\0\0\0\0\x04")]),
+            (7, vec![u64::from_le_bytes(*b"abcdefg\0")]),
+            (8, vec![0x6161616161616161, 7 << 56]),
+        ] {
+            match inspect_block(STRING, &contents) {
+                ValueRepr::String { byte_length, .. } => assert_eq!(byte_length, len),
+                repr => panic!("unexpected representation: {repr:?}"),
+            }
+        }
+
+        let boxed_float = inspect_block(ocaml_sys::DOUBLE, &[1.5f64.to_bits()]);
+        assert_eq!(description(boxed_float), "boxed float 1.5");
+
+        // The contents are code pointers, that must not be read as values
+        let infix = inspect_block(ocaml_sys::INFIX, &[0x1000, 0x2000]);
+        assert_eq!(description(infix), "function closure");
     }
 }
