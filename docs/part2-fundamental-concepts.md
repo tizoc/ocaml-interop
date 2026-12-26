@@ -1,6 +1,6 @@
 ## Part 2: Fundamental Concepts
 
-A thorough understanding of these core types is essential for the effective utilization of [`ocaml-interop`].
+A thorough understanding of these core types is essential for the effective utilization of `ocaml-interop`.
 
 ### 2.1 Representing OCaml Values within Rust
 

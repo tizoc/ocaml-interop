@@ -1,6 +1,6 @@
 ## Part 1: Initial Usage - A Brief Overview
 
-This section introduces basic examples to demonstrate the core functionality of [`ocaml-interop`].
+This section introduces basic examples to demonstrate the core functionality of `ocaml-interop`.
 
 ### 1.1 Exporting Rust Functions to OCaml: An Introduction
 

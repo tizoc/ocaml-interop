@@ -22,6 +22,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Default type mappings**: `DefaultOCamlMapping` and `DefaultRustMapping` traits for automatic type inference in derive macros.
 - **Flexible function parameters**: OCaml functions can now accept both `OCamlRef` arguments and convertible Rust values.
 
+### Changed
+
+- **Breaking**: Functions declared with `ocaml!` that have up to 3 parameters are generic now, to accept both
+  `OCamlRef` arguments and Rust values:
+    * They can't be used where a function pointer is expected. Wrap the call in a closure instead.
+    * References to an `OCamlRef` are not accepted. Pass `ocaml_ref` instead of `&ocaml_ref`.
+
 ### Removed
 
 - All struct/enum mapping declarative macros. Use the derive macros instead.
@@ -44,7 +51,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   not. The failed lookup was cached, so all the later calls failed too.
 - Rust functions that are called by OCaml while the runtime shuts down (from `at_exit`) crashed if they used
   a `BoxRoot`, and so could a `BoxRoot` dropped after the shutdown.
-- `ocaml-interop-inspect` panicked when it truncated a long string in the middle of a multi-byte character.
 - `DuneBuilder` uses the same root directory as Dune. It didn't find a `dune-project` file that was in the
   directory of the OCaml sources, and it ignored `dune-workspace` files.
 - `DuneBuilder::with_profile` looked for the results of the build in a directory that doesn't exist.
