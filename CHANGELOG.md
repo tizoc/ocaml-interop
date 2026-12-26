@@ -25,6 +25,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Removed
 
 - All struct/enum mapping declarative macros. Use the derive macros instead.
+- **Breaking**: `OCamlRuntimeStartupGuard` can't be used as an `OCamlRuntime` anymore. The domain lock is not
+  held through the guard, so the program crashed when it was. Use `OCamlRuntime::with_domain_lock` instead.
 
 ### Fixed
 
@@ -32,6 +34,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   up to 5 arguments, and didn't compile for functions with `bool` arguments.
 - After the first Rust panic, the next ones could raise an invalid OCaml exception and crash.
 - The payload of the Rust panics that are raised as OCaml exceptions was leaked.
+- `OCamlRuntime::with_domain_lock` panics instead of blocking forever when the current thread already holds
+  the lock, and instead of crashing when the OCaml runtime is not running.
 - Panic messages with null bytes are preserved when raised as OCaml exceptions.
 
 ## [0.12.0] - 2025-05-16

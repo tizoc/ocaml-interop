@@ -14,6 +14,8 @@ use ocaml_interop::{bigarray, BoxRoot};
 
 #[cfg(test)]
 mod layout_tests;
+#[cfg(test)]
+mod runtime_tests;
 
 mod ocaml {
     use ocaml_interop::*;

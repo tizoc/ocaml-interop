@@ -80,6 +80,7 @@ Key aspects:
  (name my_rust_lib_crate) ; The name OCaml executables will refer to.
                           ; Matches the Rust crate name for consistency.
  (foreign_archives my_rust_lib_crate) ; Base name of the static library (lib<name>.a)
+ (libraries threads) ; `ocaml-interop` uses it to register threads that are started by Rust
  ; (c_library_flags -lc -lm) ; Include if your Rust code links against standard C/math libraries
                              ; or other system libraries.
 )

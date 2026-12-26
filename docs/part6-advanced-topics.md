@@ -8,9 +8,8 @@
     [`#[ocaml_interop::export]`](export)-annotated function).
 -   An [`OCaml<'gc, T>`](OCaml) value is guaranteed to be valid only for the duration of that `'gc`
     lifetime. If any invocation into OCaml occurs (which could potentially trigger the GC),
-    **or if the OCaml runtime is re-entered through any means (e.g., a nested
-    [`OCamlRuntime::with_domain_lock`] call, or a callback from OCaml back into Rust that then calls OCaml
-    again)**, an unrooted [`OCaml<T>`](OCaml) value may become stale (i.e., a dangling pointer). This is
+    **or if the OCaml runtime is re-entered through any means (e.g., a callback from OCaml back into
+    Rust that then calls OCaml again)**, an unrooted [`OCaml<T>`](OCaml) value may become stale (i.e., a dangling pointer). This is
     because such re-entrancy can lead to GC cycles or other runtime operations that invalidate
     previous, unrooted handles.
 -   **It is imperative to root OCaml values using [`BoxRoot<T>`](BoxRoot) if they need to be preserved

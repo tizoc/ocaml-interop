@@ -323,6 +323,27 @@ pub fn rust_dropped_payloads(_cr: &mut OCamlRuntime, _unit: OCaml<()>) -> OCaml<
 }
 
 #[ocaml_interop::export]
+pub fn rust_nested_domain_lock(_cr: &mut OCamlRuntime, _unit: OCaml<()>) {
+    OCamlRuntime::with_domain_lock(|_| ());
+}
+
+#[ocaml_interop::export]
+pub fn rust_twice_in_other_thread(cr: &mut OCamlRuntime, num: OCaml<OCamlInt>) -> OCaml<OCamlInt> {
+    let num: i64 = num.to_rust();
+    let result = cr.releasing_runtime(|| {
+        thread::spawn(move || {
+            OCamlRuntime::with_domain_lock(|cr| {
+                let num: BoxRoot<OCamlInt64> = num.to_boxroot(cr);
+                num.to_rust::<i64>(cr) * 2
+            })
+        })
+        .join()
+        .unwrap()
+    });
+    unsafe { OCaml::of_i64_unchecked(result) }
+}
+
+#[ocaml_interop::export]
 pub fn rust_panic_while_releasing_lock(
     cr: &mut OCamlRuntime,
     message: OCaml<String>,

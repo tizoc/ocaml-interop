@@ -73,6 +73,8 @@ module Rust = struct
   external rust_should_panic_with_message : string -> bool -> unit = "rust_should_panic_with_message"
   external panic_with_custom_payload : unit -> unit = "rust_panic_with_custom_payload"
   external dropped_payloads : unit -> int = "rust_dropped_payloads"
+  external nested_domain_lock : unit -> unit = "rust_nested_domain_lock"
+  external twice_in_other_thread : int -> int = "rust_twice_in_other_thread"
   external panic_while_releasing_lock : string -> bool -> unit = "rust_panic_while_releasing_lock"
 end
 
@@ -265,6 +267,14 @@ let test_rust_panic_payload_is_dropped () =
     Rust.panic_with_custom_payload;
   Alcotest.(check int) "Dropped payloads" 1 (Rust.dropped_payloads () - before)
 
+let test_nested_domain_lock () =
+  Alcotest.check_raises "The lock is held in exported functions"
+    (RustPanic "the current thread already holds the OCaml domain lock")
+    Rust.nested_domain_lock
+
+let test_domain_lock_in_other_thread () =
+  Alcotest.(check int) "Multiply by 2" 20 (Rust.twice_in_other_thread 10)
+
 let test_panic_while_releasing_lock () =
   let panic_message = "Testing panic during lock release" in
   Alcotest.check_raises
@@ -351,6 +361,9 @@ let () =
             test_rust_panic_with_null_bytes;
           test_case "Rust.panic_payload_is_dropped" `Quick
             test_rust_panic_payload_is_dropped;
+          test_case "Rust.nested_domain_lock" `Quick test_nested_domain_lock;
+          test_case "Rust.twice_in_other_thread" `Quick
+            test_domain_lock_in_other_thread;
           test_case "Rust.panic_while_releasing_lock" `Quick test_panic_while_releasing_lock;
         ] );
     ];

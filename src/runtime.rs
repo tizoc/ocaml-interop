@@ -1,11 +1,12 @@
 // Copyright (c) Viable Systems and TezEdge Contributors
 // SPDX-License-Identifier: MIT
 
-use ocaml_boxroot_sys::boxroot_teardown;
+use ocaml_boxroot_sys::{boxroot_create, boxroot_delete, boxroot_teardown};
 use std::{
     cell::UnsafeCell,
     marker::PhantomData,
     ops::{Deref, DerefMut},
+    sync::atomic::{AtomicU8, Ordering},
 };
 
 use crate::{memory::OCamlRef, value::OCaml};
@@ -16,23 +17,53 @@ thread_local! {
   })};
 }
 
+/// What is known about the state of the OCaml runtime: one of the `RUNTIME_*` constants.
+static RUNTIME_STATE: AtomicU8 = AtomicU8::new(RUNTIME_UNKNOWN);
+
+/// Not started by us, but it could be running already if the program is an OCaml one.
+const RUNTIME_UNKNOWN: u8 = 0;
+const RUNTIME_RUNNING: u8 = 1;
+const RUNTIME_SHUT_DOWN: u8 = 2;
+
+fn assert_runtime_is_running() {
+    match RUNTIME_STATE.load(Ordering::Acquire) {
+        RUNTIME_RUNNING => return,
+        RUNTIME_SHUT_DOWN => panic!("the OCaml runtime was already shut down"),
+        _ => (),
+    }
+
+    // The OCaml standard library registers this function (for the runtime to call it at
+    // exit) before any code from the program runs.
+    let is_running =
+        !unsafe { ocaml_sys::caml_named_value(c"Pervasives.do_at_exit".as_ptr()).is_null() };
+
+    if !is_running {
+        panic!("the OCaml runtime is not initialized, `OCamlRuntime::init` must be called first");
+    }
+
+    RUNTIME_STATE.store(RUNTIME_RUNNING, Ordering::Release);
+}
+
+/// Returns true if the current thread holds the lock of an OCaml domain.
+fn is_domain_lock_held() -> bool {
+    // The runtime doesn't have a portable way to ask for this, but creating a boxroot
+    // checks it, and has no other reason to fail besides running out of memory.
+    match unsafe { boxroot_create(ocaml_sys::UNIT) } {
+        Some(boxroot) => {
+            unsafe { boxroot_delete(boxroot) };
+            true
+        }
+        None => false,
+    }
+}
+
 /// RAII guard for the OCaml runtime.
+///
+/// It keeps the runtime alive, but doesn't give access to it, because the thread that
+/// starts the runtime doesn't keep the domain lock. Use [`OCamlRuntime::with_domain_lock`]
+/// for that.
 pub struct OCamlRuntimeStartupGuard {
     _not_send_sync: PhantomData<*const ()>,
-}
-
-impl Deref for OCamlRuntimeStartupGuard {
-    type Target = OCamlRuntime;
-
-    fn deref(&self) -> &OCamlRuntime {
-        unsafe { internal::recover_runtime_handle() }
-    }
-}
-
-impl DerefMut for OCamlRuntimeStartupGuard {
-    fn deref_mut(&mut self) -> &mut OCamlRuntime {
-        unsafe { internal::recover_runtime_handle_mut() }
-    }
 }
 
 /// Per-thread handle to the OCaml runtime.
@@ -76,6 +107,7 @@ impl OCamlRuntime {
                 ocaml_boxroot_sys::boxroot_setup();
                 ocaml_sys::caml_enter_blocking_section();
             }
+            RUNTIME_STATE.store(RUNTIME_RUNNING, Ordering::Release);
 
             Ok(OCamlRuntimeStartupGuard {
                 _not_send_sync: PhantomData,
@@ -106,6 +138,13 @@ impl OCamlRuntime {
     /// Run f with the OCaml lock held (enter / leave automatically).
     ///
     /// This is a blocking call that will wait until the OCaml runtime is available.
+    ///
+    /// # Panics
+    ///
+    /// Panics if the OCaml runtime is not running, or if the current thread already holds the
+    /// lock. The latter is the case inside of another call to this function, and inside of the
+    /// functions exported to OCaml. Use the [`OCamlRuntime`] handle that is available there, or
+    /// release the lock with [`releasing_runtime`](Self::releasing_runtime) before.
     pub fn with_domain_lock<F, T>(f: F) -> T
     where
         F: FnOnce(&mut Self) -> T,
@@ -117,6 +156,7 @@ impl OCamlRuntime {
 
 impl Drop for OCamlRuntimeStartupGuard {
     fn drop(&mut self) {
+        RUNTIME_STATE.store(RUNTIME_SHUT_DOWN, Ordering::Release);
         unsafe {
             ocaml_sys::caml_leave_blocking_section();
             boxroot_teardown();
@@ -177,6 +217,12 @@ struct OCamlDomainLock {
 impl OCamlDomainLock {
     #[inline(always)]
     fn new() -> Self {
+        assert_runtime_is_running();
+        // Besides leaving two overlapping mutable references to the runtime, trying to
+        // acquire the lock again would block forever.
+        if is_domain_lock_held() {
+            panic!("the current thread already holds the OCaml domain lock");
+        }
         OCamlThreadRegistrationGuard::ensure();
         unsafe {
             ocaml_sys::caml_leave_blocking_section();

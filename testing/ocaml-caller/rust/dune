@@ -26,5 +26,7 @@
 
 (library
  (name callable_rust)
+ ; ocaml-interop uses it to register the threads started by Rust
+ (libraries threads.posix)
  (c_library_flags -lc -lm)
  (foreign_archives callable_rust))
