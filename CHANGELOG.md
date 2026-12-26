@@ -60,6 +60,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `ocaml_unpack_polymorphic_variant!`. Use the derive macros instead.
 - **Breaking**: `OCamlRuntimeStartupGuard` can't be used as an `OCamlRuntime` anymore. The domain lock is not
   held through the guard, so the program crashed when it was. Use `OCamlRuntime::with_domain_lock` instead.
+- **Breaking**: The types `OCamlFn1` to `OCamlFn5`. The functions declared with `ocaml!` don't have those types.
 
 ### Fixed
 
