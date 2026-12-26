@@ -110,7 +110,7 @@ unsafe impl FromOCaml<OCamlBytes> for Box<[u8]> {
 
 unsafe impl FromOCaml<OCamlBytes> for String {
     fn from_ocaml(v: OCaml<OCamlBytes>) -> Self {
-        unsafe { v.as_str_unchecked() }.to_owned()
+        String::from_utf8_lossy(v.as_bytes()).into_owned()
     }
 }
 

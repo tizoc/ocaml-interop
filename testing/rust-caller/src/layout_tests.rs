@@ -218,3 +218,16 @@ fn test_bigarray_element_sizes() {
         check!(cr, isize, [-1, 0, isize::MAX]);
     });
 }
+
+#[test]
+fn test_bytes_to_string_is_valid_utf8() {
+    with_domain_lock(|cr| {
+        let bytes: BoxRoot<OCamlBytes> = b"abc\xff\xfe".to_vec().to_boxroot(cr);
+        let string: String = bytes.to_rust(cr);
+        assert!(std::str::from_utf8(string.as_bytes()).is_ok());
+        assert_eq!(string, "abc\u{fffd}\u{fffd}");
+
+        let bytes: BoxRoot<OCamlBytes> = "áé".to_boxroot(cr);
+        assert_eq!(bytes.to_rust::<String>(cr), "áé");
+    });
+}
