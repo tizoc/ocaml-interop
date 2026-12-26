@@ -83,11 +83,26 @@ field-by-field mapping.
         `#[derive(ToOCaml, FromOCaml)] #[ocaml(as_ = "OCamlPersonRecord")] struct MyPersonStruct { ... }`.
         If the Rust type is generic, the marker type gets the same parameters, unless they are written
         (e.g., `#[ocaml(as_ = "OCamlPair<T>")]`).
+    *   To use the struct in the fields of others without an `as_` attribute in each one of them, derive
+        [`DefaultOCamlMapping`](derive@DefaultOCamlMapping) too.
+*   **Newtypes:** `#[ocaml(transparent)]` in a tuple struct with a single field makes it use the same
+    representation as the field (e.g., `struct Meters(f64)` for `type meters = float`), instead of a
+    variant with one constructor. Derive [`DefaultOCamlMapping`](derive@DefaultOCamlMapping) too, because
+    it also says that the type is an alias, and the layout of the records that contain it depends on that.
+    It is an error to derive a conversion without it, but nothing checks it if both are implemented by hand.
+    It is not needed if the type has an `as_` attribute. In that case, if it contains a `float`, the type
+    in `as_` has to be a `float` too: `OCamlFloat`, or another transparent one that contains a `float` and
+    derives `DefaultOCamlMapping`. That is checked when the program is compiled, except when the type is
+    generic.
 *   **Records of Floats:** OCaml stores a record in which *every* field is declared as `float` as a
     flat block of unboxed doubles. The derive macros use that layout for structs with named fields
-    when the OCaml type of every field is [`OCamlFloat`]. If the OCaml definition uses another type
-    that is represented as a `float` (e.g., `type meters = float`), map the field with
-    `#[ocaml(as_ = "OCamlFloat")]`, otherwise the layouts will not match.
+    when the OCaml type of every field is [`OCamlFloat`], or a `#[ocaml(transparent)]` type that
+    contains one. If the OCaml definition uses another type that is represented as a `float`, map the
+    field with `#[ocaml(as_ = "OCamlFloat")]`, otherwise the layouts will not match. The fields of type
+    `'a` are not declared as `float`, not even in a `float t`. Note that when converting an all-float
+    record from OCaml, `f64` fields are read directly without allocation, while non-`f64` fields
+    (such as a transparent float newtype) allocate a temporary boxed float in the OCaml major heap
+    without triggering a GC cycle.
 *   **Conversion Methods:**
     *   **From OCaml to Rust:** Once the [`FromOCaml<T>`](FromOCaml) trait is implemented via the derive macro,
         an `OCaml<YourRecordMarker>` (where `YourRecordMarker` is the Rust marker type for the OCaml

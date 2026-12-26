@@ -46,6 +46,15 @@ impl<'a, T> OCaml<'a, T> {
         }
     }
 
+    /// The same value as another type, for types that OCaml represents in the same way.
+    #[doc(hidden)]
+    pub unsafe fn cast<U>(self) -> OCaml<'a, U> {
+        OCaml {
+            _marker: PhantomData,
+            raw: self.raw,
+        }
+    }
+
     #[doc(hidden)]
     pub unsafe fn size(&self) -> UIntnat {
         wosize_val(self.raw)

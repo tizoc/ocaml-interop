@@ -49,6 +49,20 @@ pub fn ocaml_describer_derive(input: TokenStream) -> TokenStream {
         .into() // Convert proc_macro2::TokenStream back to proc_macro::TokenStream
 }
 
+/// Uses the OCaml type for a Rust type also when it is in the fields of other types.
+///
+/// Without this, those fields need the attribute `#[ocaml(as_ = "...")]`. The type parameters have to
+/// be `'static`, because the OCaml types can't borrow anything.
+///
+/// The `#[ocaml(transparent)]` types need it even if they are not used in other types, because it also
+/// says that they are aliases. The layout of the records that contain them depends on that.
+#[proc_macro_derive(DefaultOCamlMapping, attributes(ocaml))]
+pub fn default_ocaml_mapping_derive(input: TokenStream) -> TokenStream {
+    ocaml_describer::codegen::expand_default_ocaml_mapping(input.into())
+        .unwrap_or_else(|err| err.to_compile_error())
+        .into()
+}
+
 #[proc_macro_derive(ToOCaml, attributes(ocaml))]
 pub fn to_ocaml_derive(input: TokenStream) -> TokenStream {
     // Convert proc_macro::TokenStream to proc_macro2::TokenStream for internal use
@@ -70,6 +84,7 @@ pub fn from_ocaml_derive(input: TokenStream) -> TokenStream {
 #[cfg(test)]
 mod tests {
     mod common_tests;
+    mod expected;
     mod export_tests;
     mod from_ocaml_tests;
     mod ocaml_describer_tests;

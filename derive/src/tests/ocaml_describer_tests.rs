@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 
-use crate::ocaml_describer::codegen::expand_ocaml_describer;
+use crate::ocaml_describer::codegen::{expand_default_ocaml_mapping, expand_ocaml_describer};
 use pretty_assertions::assert_eq;
 use quote::quote;
 
@@ -167,4 +167,48 @@ fn test_ocaml_describer_lifetime_and_type_param() {
     let actual_impl = actual_impl_result.unwrap();
 
     assert_eq!(actual_impl.to_string(), expected_impl.to_string());
+}
+
+#[test]
+fn test_mapping_is_only_needed_for_the_parameters_that_use_it() {
+    let bound = quote! { T: ::ocaml_interop::DefaultOCamlMapping }.to_string();
+    for (as_type, needs_mapping) in [
+        ("Tagged<T::OCamlType, L>", true),
+        ("Tagged<<T as DefaultOCamlMapping>::OCamlType, L>", true),
+        ("Tagged<L::OCamlType, T>", false),
+        // It is a crate, not the parameter
+        ("Tagged<::T::OCamlType, T>", false),
+    ] {
+        let input = quote! {
+            #[ocaml(transparent)]
+            struct Labeled<T, L>(#[ocaml(as_ = #as_type)] Label<T, L>);
+        };
+        let code = expand_default_ocaml_mapping(input).unwrap().to_string();
+        assert_eq!(code.contains(&bound), needs_mapping, "{as_type}: {code}");
+    }
+}
+
+#[test]
+fn test_mapping_says_how_transparent_types_are_represented() {
+    let expand = |input| expand_default_ocaml_mapping(input).unwrap().to_string();
+    let names = ["DeclaredAlias", "KnownRepresentation"];
+
+    let code = expand(quote! {
+        #[ocaml(transparent)]
+        struct Meters(f64);
+    });
+    assert!(names.iter().all(|name| code.contains(name)), "{code}");
+
+    // The one in `as_` says it, or the type is not an alias
+    for input in [
+        quote! {
+            #[ocaml(transparent, as_ = "OCamlFloat")]
+            struct Meters(f64);
+        },
+        quote! { struct Meters(f64); },
+        quote! { struct Point { x: f64 } },
+    ] {
+        let code = expand(input);
+        assert!(!names.iter().any(|name| code.contains(name)), "{code}");
+    }
 }

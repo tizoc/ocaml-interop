@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 
 use proc_macro2::{Span, TokenStream};
-use quote::quote;
+use quote::{format_ident, quote};
 use syn::Ident;
 
 use crate::common::parsing::FieldRep;
@@ -45,37 +45,12 @@ pub fn generate_field_conversion_and_storage(
 
 /// Name of the variable that tells, in the generated code, if a record is made
 /// only of `float` fields.
-fn float_record_flag() -> Ident {
+pub fn float_record_flag() -> Ident {
     Ident::new("is_float_record", Span::call_site())
 }
 
-/// OCaml stores the records in which every field is a `float` as a flat block of
-/// doubles. This generates the check for that, which is resolved at compile time.
-///
-/// Returns `None` if the fields can't be those of such a record: OCaml tuples are
-/// never flat.
-pub fn generate_float_record_check(
-    fields: &[FieldRep],
-    direction: TypeDirection,
-) -> Option<TokenStream> {
-    if fields.is_empty() || fields.iter().any(|field| field.ident.is_none()) {
-        return None;
-    }
-
-    let flag = float_record_flag();
-    let ocaml_types = fields.iter().map(|field| get_ocaml_type(field, direction));
-
-    Some(quote! {
-        let #flag = {
-            #[allow(unused_imports)]
-            use ::ocaml_interop::internal::NonFloatFieldType as _;
-            #(::ocaml_interop::internal::FieldType::<#ocaml_types>::IS_FLOAT)&&*
-        };
-    })
-}
-
 /// Generates the extraction of the fields of a struct. For structs with named fields,
-/// the code from [`generate_float_record_check`] must come before.
+/// the code from [`generate_float_record_flag`] must come before.
 pub fn generate_struct_field_extractions(
     fields: &[FieldRep],
     ocaml_value_expr: TokenStream,
@@ -124,7 +99,7 @@ fn is_f64(ty: &syn::Type) -> bool {
 }
 
 /// Generates the conversion of the fields of a struct. For structs with named fields,
-/// the code from [`generate_float_record_check`] must come before.
+/// the code from [`generate_float_record_flag`] must come before.
 pub fn generate_struct_field_conversions(
     fields: &[FieldRep],
     container_expr: TokenStream,
@@ -148,7 +123,7 @@ pub fn generate_struct_field_conversions(
                 );
             };
 
-            let var_name = Ident::new(&format!("field_{ident}_ocaml"), field_rep.span);
+            let var_name = format_ident!("field_{}_ocaml", ident, span = field_rep.span);
             let ocaml_type = get_ocaml_type(field_rep, TypeDirection::ToOCaml);
             let idx_lit = syn::LitInt::new(&format!("{idx}usize"), Span::call_site());
 
@@ -165,7 +140,7 @@ pub fn generate_struct_field_conversions(
 }
 
 /// Allocates the record for a struct with named fields. The code from
-/// [`generate_float_record_check`] must come before.
+/// [`generate_float_record_flag`] must come before.
 pub fn create_ocaml_record(size: usize) -> TokenStream {
     let flag = float_record_flag();
     let size_lit = syn::LitInt::new(&format!("{size}usize"), Span::call_site());

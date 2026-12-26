@@ -31,6 +31,76 @@ fn test_unknown_ocaml_attribute_after_the_first_is_an_error() {
     assert!(OCamlAttributes::from_attrs(&attrs).is_err());
 }
 
+#[test]
+fn test_repeated_ocaml_attribute_is_an_error() {
+    let repeated: [Vec<syn::Attribute>; 4] = [
+        vec![parse_quote!(#[ocaml(name = "a", name = "b")])],
+        vec![
+            parse_quote!(#[ocaml(as_ = "A")]),
+            parse_quote!(#[ocaml(as_ = "A")]),
+        ],
+        vec![parse_quote!(#[ocaml(tag = "a", as_ = "A", tag = "b")])],
+        vec![parse_quote!(#[ocaml(transparent, transparent)])],
+    ];
+    for attrs in repeated {
+        let message = OCamlAttributes::from_attrs(&attrs).unwrap_err().to_string();
+        assert!(message.contains("more than once"), "{message}");
+    }
+}
+
+/// They would be ignored
+#[test]
+fn test_misplaced_ocaml_attribute_is_an_error() {
+    let misplaced = [
+        ("tag", quote! { #[ocaml(tag = "a")] struct A { a: i64 } }),
+        ("tag", quote! { struct A { #[ocaml(tag = "a")] a: i64 } }),
+        ("name", quote! { struct A(#[ocaml(name = "a")] i64); }),
+        ("name", quote! { enum A { B(#[ocaml(name = "a")] i64) } }),
+        (
+            "name",
+            quote! { #[ocaml(polymorphic_variant)] enum A { B { #[ocaml(name = "a")] b: i64 } } },
+        ),
+        (
+            "transparent",
+            quote! { struct A { #[ocaml(transparent)] a: i64 } },
+        ),
+        (
+            "transparent",
+            quote! { enum A { #[ocaml(transparent)] B(i64) } },
+        ),
+        (
+            "polymorphic_variant",
+            quote! { enum A { #[ocaml(polymorphic_variant)] B } },
+        ),
+        (
+            "as_",
+            quote! { enum A { #[ocaml(as_ = "OCamlInt")] B(i64) } },
+        ),
+    ];
+    for (name, input) in misplaced {
+        for result in [
+            expand_to_ocaml(input.clone()),
+            expand_from_ocaml(input.clone()),
+        ] {
+            let message = result.unwrap_err().to_string();
+            assert!(message.contains("only applicable on"), "{name}: {message}");
+            assert!(message.contains(name), "{name}: {message}");
+        }
+    }
+
+    let valid = quote! {
+        #[ocaml(name = "b", as_ = "B")]
+        enum A {
+            #[ocaml(name = "D")]
+            C {
+                #[ocaml(name = "e", as_ = "OCamlInt")]
+                d: i64,
+            },
+        }
+    };
+    assert!(expand_to_ocaml(valid).is_ok());
+}
+
 fn enum_with_variants(unit_count: usize, block_count: usize) -> TokenStream {
     let units = (0..unit_count).map(|n| format_ident!("U{n}"));
     let blocks = (0..block_count).map(|n| format_ident!("B{n}"));

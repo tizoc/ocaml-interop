@@ -10,9 +10,37 @@ use crate::{OCamlBytes, OCamlFloat, OCamlInt32, OCamlInt64, OCamlList};
 /// Derive macros like `ToOCaml` and `FromOCaml` can use this trait to infer
 /// the OCaml representation when an `#[ocaml(as_ = "...")]` attribute is not
 /// explicitly provided.
+///
+/// Derive it for your own types to use them in the fields of other types without that attribute.
+/// The OCaml type is the same one that `ToOCaml` and `FromOCaml` use: the type itself, or the
+/// one in its `#[ocaml(as_ = "...")]` attribute.
+///
+/// ```rust
+/// use ocaml_interop::{DefaultOCamlMapping, ToOCaml};
+///
+/// #[derive(ToOCaml, DefaultOCamlMapping)]
+/// struct Point {
+///     x: f64,
+///     y: f64,
+/// }
+///
+/// #[derive(ToOCaml)]
+/// struct Path {
+///     points: Vec<Point>, // Otherwise it would need #[ocaml(as_ = "OCamlList<Point>")]
+/// }
+/// ```
+#[diagnostic::on_unimplemented(
+    message = "the OCaml type for `{Self}` is not known",
+    note = "derive `DefaultOCamlMapping` for `{Self}`",
+    note = "or use `#[ocaml(as_ = \"...\")]` in the field to specify its OCaml type"
+)]
 pub trait DefaultOCamlMapping {
     /// The default OCaml type that this Rust type maps to.
-    type OCamlType;
+    ///
+    /// It can't have lifetimes, because the values of an [`OCaml<T>`](crate::OCaml) don't borrow
+    /// anything from Rust. A type that has one needs an `#[ocaml(as_ = "...")]` attribute, with the
+    /// OCaml type of the version that owns its data.
+    type OCamlType: 'static;
 }
 
 /// A trait to specify the default Rust type for a given OCaml type.
@@ -58,7 +86,7 @@ macro_rules! impl_bidirectional_mapping_for_tuple {
     ($(($($RustTypeVar:ident),+), ($($OCamlTypeVar:ident),+))+) => {
         $(
             // Rust Tuple -> OCaml Tuple
-            impl<$($RustTypeVar),+, $($OCamlTypeVar),+> DefaultOCamlMapping for ($($RustTypeVar),+)
+            impl<$($RustTypeVar),+, $($OCamlTypeVar: 'static),+> DefaultOCamlMapping for ($($RustTypeVar),+)
             where
                 $($RustTypeVar: DefaultOCamlMapping<OCamlType = $OCamlTypeVar>),+
             {

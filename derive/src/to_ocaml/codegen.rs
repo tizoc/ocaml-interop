@@ -8,11 +8,11 @@ use crate::common::{
     field_processing::{
         create_ocaml_block, create_ocaml_record, create_ocaml_tuple,
         create_polymorphic_variant_block, generate_field_conversion_and_storage,
-        generate_float_record_check, generate_struct_field_conversions, make_field_var,
-        TypeDirection,
+        generate_struct_field_conversions, get_ocaml_type, make_field_var, TypeDirection,
     },
     parsing::{parse_input, EnumKind, TypeRep, TypeRepData, VariantKind},
     polytag_utils::generate_polytag_hash,
+    representation::{generate_float_record_flag, generate_transparent_check, implement_record},
     validation, OCamlInteropError, Result,
 };
 
@@ -201,12 +201,32 @@ fn codegen_struct_impl(
     let (impl_generics, ty_generics, where_clause) = type_rep.generics.split_for_impl();
     let ocaml_type = &type_rep.ocaml_target_type_ts;
 
+    if type_rep.attrs.is_transparent() {
+        let field = &fields[0];
+        let field_access = quote! { self.0 };
+        let field_ocaml_type = get_ocaml_type(field, TypeDirection::ToOCaml);
+        let check = generate_transparent_check(type_rep, &field_ocaml_type);
+
+        return quote! {
+            unsafe impl #impl_generics ::ocaml_interop::ToOCaml<#ocaml_type> for #type_ident #ty_generics #where_clause {
+                fn to_ocaml<'ocaml_interop_gc>(&self, cr: &'ocaml_interop_gc mut ::ocaml_interop::OCamlRuntime) -> ::ocaml_interop::OCaml<'ocaml_interop_gc, #ocaml_type> {
+                    #check
+                    let field: ::ocaml_interop::OCaml<#field_ocaml_type> = #field_access.to_ocaml(cr);
+                    unsafe { field.cast() }
+                }
+            }
+        };
+    }
+
     let record_var = Ident::new("record_root", proc_macro2::Span::call_site());
-    let float_record_check = generate_float_record_check(fields, TypeDirection::ToOCaml);
-    let record_allocation = if float_record_check.is_some() {
+    let items = implement_record(type_rep, fields, TypeDirection::ToOCaml);
+    let float_record_flag = generate_float_record_flag(type_rep, fields);
+    let is_record = fields.iter().any(|field| field.ident.is_some());
+    let record_allocation = if is_record {
         create_ocaml_record(fields.len())
     } else {
-        create_ocaml_block(fields.len(), 0) // Tag 0 for tuples
+        // Tag 0 for tuples
+        create_ocaml_block(fields.len(), 0)
     };
 
     let container_expr = quote! { #record_var.get_raw() };
@@ -221,7 +241,7 @@ fn codegen_struct_impl(
         });
 
     let body = quote! {
-        #float_record_check
+        #float_record_flag
         let #record_var: ::ocaml_interop::BoxRoot<()> = #record_allocation;
         #(#field_processing_quotes)*
         unsafe { ::ocaml_interop::OCaml::new(cr, #record_var.get_raw()) }
@@ -229,10 +249,12 @@ fn codegen_struct_impl(
 
     quote! {
         unsafe impl #impl_generics ::ocaml_interop::ToOCaml<#ocaml_type> for #type_ident #ty_generics #where_clause {
-            fn to_ocaml<'a>(&self, cr: &'a mut ::ocaml_interop::OCamlRuntime) -> ::ocaml_interop::OCaml<'a, #ocaml_type> {
+            fn to_ocaml<'ocaml_interop_gc>(&self, cr: &'ocaml_interop_gc mut ::ocaml_interop::OCamlRuntime) -> ::ocaml_interop::OCaml<'ocaml_interop_gc, #ocaml_type> {
                 #body
             }
         }
+
+        #items
     }
 }
 
@@ -252,7 +274,7 @@ fn codegen_enum_impl(
 
     quote! {
         unsafe impl #impl_generics ::ocaml_interop::ToOCaml<#ocaml_type> for #type_ident #ty_generics #where_clause {
-            fn to_ocaml<'a>(&self, cr: &'a mut ::ocaml_interop::OCamlRuntime) -> ::ocaml_interop::OCaml<'a, #ocaml_type> {
+            fn to_ocaml<'ocaml_interop_gc>(&self, cr: &'ocaml_interop_gc mut ::ocaml_interop::OCamlRuntime) -> ::ocaml_interop::OCaml<'ocaml_interop_gc, #ocaml_type> {
                 match self {
                     #(#match_arms)*
                 }

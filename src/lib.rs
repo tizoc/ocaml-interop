@@ -245,7 +245,7 @@ pub use crate::value::{OCaml, OCamlParam};
 /// [`BoxRoot<T>`]: BoxRoot
 /// [`&mut OCamlRuntime`]: OCamlRuntime
 /// [`&OCamlRuntime`]: OCamlRuntime
-pub use ocaml_interop_derive::{export, FromOCaml, OCamlDescriber, ToOCaml};
+pub use ocaml_interop_derive::{export, DefaultOCamlMapping, FromOCaml, OCamlDescriber, ToOCaml};
 
 #[doc(hidden)]
 pub mod internal {
@@ -253,9 +253,13 @@ pub mod internal {
     pub use crate::memory::{alloc_tuple, caml_alloc, store_field};
     pub use crate::mlvalues::tag;
     pub use crate::mlvalues::UNIT;
+    pub use crate::ocaml_interop_is_float as is_float;
+    pub use crate::ocaml_interop_known_record as known_record;
     pub use crate::record::{
-        alloc_record, boxed_float_record_field, float_record_field, store_record_field, FieldType,
-        NonFloatFieldType,
+        alloc_record, boxed_float_record_field, check_alias, check_struct, check_transparent,
+        direction, first_known, float_record_field, store_record_field, DeclaredAlias,
+        GenericFieldType, GenericRustFieldType, KnownRecord, KnownRepresentation, RecordOf,
+        RepresentationOf, UnknownRecord, UnknownRepresentation,
     };
     pub use crate::runtime::internal::local_runtime_handle;
     pub use ocaml_boxroot_sys::boxroot_teardown;

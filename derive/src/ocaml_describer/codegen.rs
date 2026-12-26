@@ -5,7 +5,10 @@ use proc_macro2::TokenStream;
 use quote::quote;
 use syn::{DeriveInput, Result};
 
-use crate::common::attr_parsing::OCamlAttributes;
+use crate::common::{
+    attr_parsing::OCamlAttributes, parsing::parse_input, representation::implement_representation,
+    validation,
+};
 
 /// Add OCamlDescriber trait bound to a where clause for generic type parameters
 fn add_ocaml_describer_bounds(
@@ -94,4 +97,28 @@ pub fn expand_ocaml_describer(input: TokenStream) -> Result<TokenStream> {
     };
 
     Ok(expanded)
+}
+
+/// `#[derive(DefaultOCamlMapping)]`
+pub fn expand_default_ocaml_mapping(input: TokenStream) -> crate::common::Result<TokenStream> {
+    let type_rep = parse_input(syn::parse2::<DeriveInput>(input)?)?;
+    validation::validate_attributes(&type_rep)?;
+
+    let type_ident = &type_rep.ident;
+    let ocaml_type = &type_rep.ocaml_target_type_ts;
+
+    // The OCaml types have to be `'static`, and these are usually the parameters of this one
+    let mut generics = type_rep.generics.clone();
+    for param in generics.type_params_mut() {
+        param.bounds.push(syn::parse_quote!('static));
+    }
+    let (impl_generics, ty_generics, where_clause) = generics.split_for_impl();
+    let representation = implement_representation(&type_rep);
+    Ok(quote! {
+        #representation
+
+        impl #impl_generics ::ocaml_interop::DefaultOCamlMapping for #type_ident #ty_generics #where_clause {
+            type OCamlType = #ocaml_type;
+        }
+    })
 }

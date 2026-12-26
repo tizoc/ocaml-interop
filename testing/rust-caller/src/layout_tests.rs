@@ -40,6 +40,61 @@ struct MixedRecord {
     count: i64,
 }
 
+#[derive(ToOCaml, FromOCaml, Debug, PartialEq, DefaultOCamlMapping)]
+#[ocaml(transparent)]
+struct UserId(#[ocaml(as_ = "OCamlInt")] i64);
+
+#[derive(ToOCaml, FromOCaml, Debug, PartialEq, DefaultOCamlMapping)]
+#[ocaml(transparent)]
+struct Label(String);
+
+#[derive(ToOCaml, FromOCaml, Debug, PartialEq, DefaultOCamlMapping)]
+#[ocaml(transparent)]
+struct Tags(Vec<String>);
+
+#[derive(ToOCaml, FromOCaml, Debug, PartialEq, DefaultOCamlMapping)]
+#[ocaml(transparent)]
+struct Height(f64);
+
+#[derive(ToOCaml, FromOCaml, Debug, PartialEq, DefaultOCamlMapping)]
+#[ocaml(transparent)]
+struct Distance(#[ocaml(as_ = "Height")] Height);
+
+#[derive(ToOCaml, FromOCaml, Debug, PartialEq, DefaultOCamlMapping)]
+#[ocaml(transparent)]
+struct Wrapper<T>(T)
+where
+    T: DefaultOCamlMapping,
+    T: ToOCaml<<T as DefaultOCamlMapping>::OCamlType>,
+    T: FromOCaml<<T as DefaultOCamlMapping>::OCamlType>;
+
+#[derive(ToOCaml, FromOCaml, Debug, PartialEq)]
+#[ocaml(transparent, as_ = "OCamlFloat")]
+struct Plain(f64);
+
+/// OCaml stores this one as a flat block of doubles, because all the fields are aliases of it.
+#[derive(ToOCaml, FromOCaml, Debug, PartialEq)]
+struct TransparentFloats {
+    #[ocaml(as_ = "Height")]
+    up: Height,
+    #[ocaml(as_ = "Distance")]
+    down: Distance,
+    #[ocaml(as_ = "Wrapper<f64>")]
+    left: Wrapper<f64>,
+    #[ocaml(as_ = "OCamlFloat")]
+    right: Plain,
+}
+
+#[derive(ToOCaml, FromOCaml, Debug, PartialEq)]
+struct TransparentFields {
+    #[ocaml(as_ = "UserId")]
+    id: UserId,
+    #[ocaml(as_ = "Label")]
+    label: Label,
+    #[ocaml(as_ = "Option<Tags>")]
+    tags: Option<Tags>,
+}
+
 #[derive(ToOCaml, FromOCaml, Debug, PartialEq)]
 struct GenericRecord<T>
 where
@@ -82,6 +137,11 @@ ocaml! {
     fn stringify_single_float_record(record: SingleFloatRecord) -> String;
     fn make_mixed_record(weight: OCamlFloat, count: OCamlInt) -> MixedRecord;
     fn stringify_mixed_record(record: MixedRecord) -> String;
+    fn make_transparent_fields(id: UserId, label: Label, tags: Tags) -> TransparentFields;
+    fn stringify_transparent_fields(record: TransparentFields) -> String;
+    fn make_transparent_floats(up: Height, down: Distance, left: Wrapper<f64>, right: OCamlFloat)
+        -> TransparentFloats;
+    fn stringify_transparent_floats(record: TransparentFloats) -> String;
     fn make_generic_float_record(first: OCamlFloat, second: OCamlFloat)
         -> GenericRecord<f64>;
     fn stringify_generic_float_record(record: GenericRecord<f64>) -> String;
@@ -149,6 +209,38 @@ fn test_boxed_float_field_conversion() {
         let tuple = FloatTuple(1.5, 2.5).to_boxroot(cr);
         assert_eq!(tuple.to_rust::<(f64, f64)>(cr), (1.5, 2.5));
         assert_eq!(tuple.to_rust::<FloatTuple>(cr), FloatTuple(1.5, 2.5));
+    });
+}
+
+#[test]
+fn test_transparent_types_conversion() {
+    with_domain_lock(|cr| {
+        let tags = || Tags(vec!["a".to_owned(), "b".to_owned()]);
+        let record = TransparentFields {
+            id: UserId(42),
+            label: Label("text".to_owned()),
+            tags: Some(tags()),
+        };
+        let s: String = stringify_transparent_fields(cr, &record).to_rust(cr);
+        assert_eq!(s, "{ id=42; label=text; tags=a,b }");
+        let (id, label) = (UserId(42), Label("text".to_owned()));
+        let from_ocaml: TransparentFields =
+            make_transparent_fields(cr, &id, &label, &tags()).to_rust(cr);
+        assert_eq!(from_ocaml, record);
+
+        let (up, down) = (|| Height(1.5), || Distance(Height(2.5)));
+        let (left, right) = (|| Wrapper(3.5), || Plain(4.5));
+        let record = TransparentFloats {
+            up: up(),
+            down: down(),
+            left: left(),
+            right: right(),
+        };
+        let s: String = stringify_transparent_floats(cr, &record).to_rust(cr);
+        assert_eq!(s, "{ up=1.50; down=2.50; left=3.50; right=4.50 }");
+        let from_ocaml: TransparentFloats =
+            make_transparent_floats(cr, &up(), &down(), &left(), &right()).to_rust(cr);
+        assert_eq!(from_ocaml, record);
     });
 }
 
@@ -416,6 +508,302 @@ mod generic_targets {
     }
 }
 
+mod generic_transparent_types {
+    use super::*;
+    use std::marker::PhantomData;
+
+    // These borrow the value of another type, that is an alias of `float` in OCaml
+    #[derive(ToOCaml)]
+    #[ocaml(transparent, as_ = "Wrapper")]
+    struct WrapperRef<'a, T>(#[ocaml(as_ = "<T as DefaultOCamlMapping>::OCamlType")] &'a T)
+    where
+        T: DefaultOCamlMapping,
+        T: ToOCaml<<T as DefaultOCamlMapping>::OCamlType>,
+        T: FromOCaml<<T as DefaultOCamlMapping>::OCamlType>;
+
+    #[derive(ToOCaml)]
+    #[ocaml(transparent, as_ = "Height")]
+    struct HeightRef<'a>(&'a f64);
+
+    #[derive(ToOCaml)]
+    struct FloatRefs<'a> {
+        #[ocaml(as_ = "Wrapper<f64>")]
+        x: WrapperRef<'a, f64>,
+        #[ocaml(as_ = "Height")]
+        y: HeightRef<'a>,
+    }
+
+    /// Only one of the conversions is derived, but the OCaml type is a `float` in both
+    #[derive(FromOCaml, Debug, PartialEq, DefaultOCamlMapping)]
+    #[ocaml(transparent)]
+    struct Feet(f64);
+
+    unsafe impl ToOCaml<Feet> for Feet {
+        fn to_ocaml<'a>(&self, cr: &'a mut OCamlRuntime) -> OCaml<'a, Feet> {
+            let value: OCaml<OCamlFloat> = self.0.to_ocaml(cr);
+            unsafe { value.cast() }
+        }
+    }
+
+    #[derive(ToOCaml)]
+    #[ocaml(transparent, as_ = "Feet")]
+    struct FeetRef<'a>(&'a f64);
+
+    #[derive(ToOCaml, FromOCaml, Debug, PartialEq)]
+    struct Road {
+        #[ocaml(as_ = "Feet")]
+        length: Feet,
+        #[ocaml(as_ = "Feet")]
+        width: Feet,
+    }
+
+    #[derive(ToOCaml)]
+    #[ocaml(as_ = "Road")]
+    struct RoadRef<'a> {
+        #[ocaml(as_ = "Feet")]
+        length: &'a Feet,
+        #[ocaml(as_ = "Feet")]
+        width: FeetRef<'a>,
+    }
+
+    /// The conversion that is derived here is the one that is implemented by hand for `Feet`
+    #[derive(ToOCaml, DefaultOCamlMapping)]
+    #[ocaml(transparent)]
+    struct Length<T: ToOCaml<T> + 'static>(#[ocaml(as_ = "T")] T);
+
+    #[derive(ToOCaml, DefaultOCamlMapping)]
+    #[ocaml(transparent)]
+    struct Total<T: ToOCaml<T> + 'static>(#[ocaml(as_ = "Length<T>")] Length<T>);
+
+    #[derive(ToOCaml)]
+    struct Bridge {
+        #[ocaml(as_ = "Length<Feet>")]
+        length: Length<Feet>,
+        #[ocaml(as_ = "Total<Feet>")]
+        width: Total<Feet>,
+    }
+
+    /// The fields of the OCaml type are not declared as `float`
+    #[derive(ToOCaml)]
+    #[ocaml(as_ = "GenericRecord<T>")]
+    struct GenericRef<'a, T>
+    where
+        T: DefaultOCamlMapping,
+        T: ToOCaml<<T as DefaultOCamlMapping>::OCamlType>,
+        T: FromOCaml<<T as DefaultOCamlMapping>::OCamlType>,
+    {
+        #[ocaml(as_ = "<T as DefaultOCamlMapping>::OCamlType")]
+        first: &'a T,
+        #[ocaml(as_ = "<T as DefaultOCamlMapping>::OCamlType")]
+        second: &'a T,
+    }
+
+    /// An alias of an instance of a generic type, and the type that borrows its data
+    #[derive(ToOCaml, FromOCaml, DefaultOCamlMapping)]
+    #[ocaml(transparent)]
+    struct FloatPair(#[ocaml(as_ = "GenericRecord<f64>")] GenericRecord<f64>);
+
+    #[derive(ToOCaml)]
+    #[ocaml(transparent, as_ = "FloatPair")]
+    struct FloatPairRef<'a>(#[ocaml(as_ = "GenericRecord<f64>")] GenericRef<'a, f64>);
+
+    /// In OCaml it is always a `float`, and here it only is when `T` is one
+    #[derive(ToOCaml)]
+    #[ocaml(transparent, as_ = "Wrapper<f64>")]
+    struct FloatRef<'a, T>(#[ocaml(as_ = "<T as DefaultOCamlMapping>::OCamlType")] &'a T)
+    where
+        T: DefaultOCamlMapping,
+        T: ToOCaml<<T as DefaultOCamlMapping>::OCamlType>,
+        <T as DefaultOCamlMapping>::OCamlType: 'static;
+
+    /// A record can contain an alias of itself
+    #[allow(dead_code)]
+    #[derive(ToOCaml, FromOCaml)]
+    struct Ring {
+        #[ocaml(as_ = "RingRef")]
+        next: RingRef,
+    }
+
+    #[allow(dead_code)]
+    #[derive(ToOCaml, FromOCaml, DefaultOCamlMapping)]
+    #[ocaml(transparent)]
+    struct RingRef(#[ocaml(as_ = "Ring")] Box<Ring>);
+
+    #[derive(ToOCaml, FromOCaml, Debug, PartialEq)]
+    #[ocaml(as_ = "(OCamlFloat, OCamlFloat)")]
+    struct Point {
+        x: f64,
+        y: f64,
+    }
+
+    /// The type in `as_` is an instance of this one
+    #[derive(ToOCaml, FromOCaml)]
+    #[ocaml(as_ = "Name<String>")]
+    struct Name<S: ToOCaml<String> + FromOCaml<String>> {
+        #[ocaml(as_ = "String")]
+        name: S,
+    }
+
+    #[test]
+    fn test_floats_with_conversions_implemented_by_hand() {
+        with_domain_lock(|cr| {
+            let road = Road {
+                length: Feet(1.5),
+                width: Feet(2.5),
+            };
+            let road_ref = RoadRef {
+                length: &road.length,
+                width: FeetRef(&2.5),
+            };
+            for root in [road.to_boxroot(cr), road_ref.to_boxroot(cr)] {
+                assert_eq!(root.to_rust::<Road>(cr), road);
+                let record: BoxRoot<FloatRecord> =
+                    unsafe { root.get(cr).cast::<FloatRecord>() }.root();
+                assert_eq!(
+                    stringify_float_record(cr, &record).to_rust::<String>(cr),
+                    "{ x=1.50; y=2.50 }"
+                );
+            }
+
+            let bridge = Bridge {
+                length: Length(Feet(1.5)),
+                width: Total(Length(Feet(2.5))),
+            };
+            let root = bridge.to_boxroot(cr);
+            let record: BoxRoot<FloatRecord> = unsafe { root.get(cr).cast::<FloatRecord>() }.root();
+            assert_eq!(
+                stringify_float_record(cr, &record).to_rust::<String>(cr),
+                "{ x=1.50; y=2.50 }"
+            );
+        });
+    }
+
+    #[test]
+    fn test_layout_of_the_type_in_as() {
+        with_domain_lock(|cr| {
+            let generic_ref = GenericRef {
+                first: &1.5,
+                second: &2.5,
+            };
+            assert_eq!(
+                stringify_generic_float_record(cr, generic_ref).to_rust::<String>(cr),
+                "{ first=1.50; second=2.50 }"
+            );
+
+            let pair_ref = FloatPairRef(GenericRef {
+                first: &1.5,
+                second: &2.5,
+            });
+            let root: BoxRoot<FloatPair> = pair_ref.to_boxroot(cr);
+            let FloatPair(pair) = root.to_rust(cr);
+            assert_eq!((pair.first, pair.second), (1.5, 2.5));
+            let root: BoxRoot<GenericRecord<f64>> =
+                unsafe { root.get(cr).cast::<GenericRecord<f64>>() }.root();
+            assert_eq!(
+                stringify_generic_float_record(cr, &root).to_rust::<String>(cr),
+                "{ first=1.50; second=2.50 }"
+            );
+
+            let root: BoxRoot<Wrapper<f64>> = FloatRef(&1.5).to_boxroot(cr);
+            assert_eq!(root.to_rust::<Wrapper<f64>>(cr).0, 1.5);
+
+            let point = Point { x: 1.5, y: 2.5 };
+            let root: BoxRoot<(OCamlFloat, OCamlFloat)> = point.to_boxroot(cr);
+            assert_eq!(root.to_rust::<(f64, f64)>(cr), (1.5, 2.5));
+            assert_eq!(root.to_rust::<Point>(cr), point);
+
+            let name = Name {
+                name: "a".to_owned(),
+            };
+            let root: BoxRoot<Name<String>> = name.to_boxroot(cr);
+            assert_eq!(root.to_rust::<Name<String>>(cr).name, "a");
+        });
+    }
+
+    // The lifetimes of the type are not the only ones that can be in its fields
+    #[allow(dead_code)]
+    #[derive(ToOCaml, FromOCaml)]
+    #[ocaml(transparent, as_ = "OCamlCallback")]
+    struct Callback(#[ocaml(as_ = "DynBox<OCamlCallback>")] Handler);
+
+    struct OCamlCallback(#[allow(dead_code)] Box<dyn for<'a> Fn(&'a str) -> &'a str + Send + Sync>);
+
+    #[allow(dead_code)]
+    struct Handler;
+
+    unsafe impl ToOCaml<DynBox<OCamlCallback>> for Handler {
+        fn to_ocaml<'a>(&self, cr: &'a mut OCamlRuntime) -> OCaml<'a, DynBox<OCamlCallback>> {
+            OCaml::box_value(cr, OCamlCallback(Box::new(|text| text)))
+        }
+    }
+
+    unsafe impl FromOCaml<DynBox<OCamlCallback>> for Handler {
+        fn from_ocaml(_: OCaml<DynBox<OCamlCallback>>) -> Self {
+            Self
+        }
+    }
+
+    // The OCaml type of the field doesn't depend on the parameter
+    #[derive(Debug, PartialEq)]
+    struct TypedId<T>(i64, PhantomData<T>);
+
+    unsafe impl<T> ToOCaml<OCamlInt> for TypedId<T> {
+        fn to_ocaml<'a>(&self, cr: &'a mut OCamlRuntime) -> OCaml<'a, OCamlInt> {
+            self.0.to_ocaml(cr)
+        }
+    }
+
+    unsafe impl<T> FromOCaml<OCamlInt> for TypedId<T> {
+        fn from_ocaml(v: OCaml<OCamlInt>) -> Self {
+            Self(v.to_rust(), PhantomData)
+        }
+    }
+
+    #[derive(ToOCaml, FromOCaml, Debug, PartialEq, DefaultOCamlMapping)]
+    #[ocaml(transparent)]
+    struct Id<T>(#[ocaml(as_ = "OCamlInt")] TypedId<T>);
+
+    #[derive(ToOCaml, FromOCaml, Debug, PartialEq)]
+    struct WithIds {
+        #[ocaml(as_ = "Id<f64>")]
+        first: Id<f64>,
+        #[ocaml(as_ = "Id<String>")]
+        second: Id<String>,
+    }
+
+    #[test]
+    fn test_generic_transparent_types() {
+        with_domain_lock(|cr| {
+            let ids = WithIds {
+                first: Id(TypedId(1, PhantomData)),
+                second: Id(TypedId(2, PhantomData)),
+            };
+            let root: BoxRoot<WithIds> = ids.to_boxroot(cr);
+            assert_eq!(root.to_rust::<WithIds>(cr), ids);
+        });
+    }
+
+    #[test]
+    fn test_borrowed_transparent_types() {
+        with_domain_lock(|cr| {
+            let root: BoxRoot<Wrapper<f64>> = WrapperRef(&1.5).to_boxroot(cr);
+            assert_eq!(root.to_rust::<Wrapper<f64>>(cr), Wrapper(1.5));
+
+            let refs = FloatRefs {
+                x: WrapperRef(&2.5),
+                y: HeightRef(&3.5),
+            };
+            let root: BoxRoot<FloatRefs> = refs.to_boxroot(cr);
+            let record: BoxRoot<FloatRecord> = unsafe { root.get(cr).cast::<FloatRecord>() }.root();
+            let expected = FloatRecord {
+                x: 2.5,
+                y: Meters(3.5),
+            };
+            assert_eq!(record.to_rust::<FloatRecord>(cr), expected);
+        });
+    }
+}
+
 // Blocks are allocated before their fields are converted, so the garbage collector can find
 // them when some of the fields are not set yet.
 mod collections_between_fields {
@@ -520,6 +908,106 @@ mod collections_between_fields {
                 PolymorphicVariant::A(Collecting("a")).to_boxroot(cr);
             let expected = OCamlPolymorphicVariant::A(a);
             assert_eq!(root.to_rust::<OCamlPolymorphicVariant>(cr), expected);
+        });
+    }
+}
+
+mod conversions_by_hand {
+    use super::*;
+
+    // `DefaultOCamlMapping` says that it is an alias of `float`
+    #[derive(DefaultOCamlMapping, Debug, PartialEq)]
+    #[ocaml(transparent)]
+    struct Celsius(f64);
+
+    unsafe impl ToOCaml<Celsius> for Celsius {
+        fn to_ocaml<'a>(&self, cr: &'a mut OCamlRuntime) -> OCaml<'a, Celsius> {
+            let value: OCaml<OCamlFloat> = self.0.to_ocaml(cr);
+            unsafe { value.cast() }
+        }
+    }
+
+    unsafe impl FromOCaml<Celsius> for Celsius {
+        fn from_ocaml(v: OCaml<Celsius>) -> Self {
+            let value: OCaml<OCamlFloat> = unsafe { v.cast() };
+            Self(value.to_rust())
+        }
+    }
+
+    // Each one derives a different conversion
+    #[derive(FromOCaml, DefaultOCamlMapping, Debug, PartialEq)]
+    #[ocaml(transparent)]
+    struct Inner<T: FromOCaml<T> + 'static>(#[ocaml(as_ = "T")] T);
+
+    unsafe impl<T: ToOCaml<T> + FromOCaml<T> + 'static> ToOCaml<Inner<T>> for Inner<T> {
+        fn to_ocaml<'a>(&self, cr: &'a mut OCamlRuntime) -> OCaml<'a, Inner<T>> {
+            let value: OCaml<T> = self.0.to_ocaml(cr);
+            unsafe { value.cast() }
+        }
+    }
+
+    #[derive(ToOCaml, DefaultOCamlMapping, Debug, PartialEq)]
+    #[ocaml(transparent)]
+    struct Outer<T: ToOCaml<T> + 'static>(#[ocaml(as_ = "T")] T);
+
+    unsafe impl<T: ToOCaml<T> + FromOCaml<T> + 'static> FromOCaml<Outer<T>> for Outer<T> {
+        fn from_ocaml(v: OCaml<Outer<T>>) -> Self {
+            let value: OCaml<T> = unsafe { v.cast() };
+            Self(value.to_rust())
+        }
+    }
+
+    #[derive(ToOCaml, FromOCaml, Debug, PartialEq)]
+    struct Weather {
+        temperature: Celsius,
+        nested: Outer<Inner<Celsius>>,
+        wind: f64,
+    }
+
+    #[test]
+    fn test_aliases_of_float_with_conversions_by_hand() {
+        let value = Weather {
+            temperature: Celsius(21.5),
+            nested: Outer(Inner(Celsius(-3.5))),
+            wind: 12.25,
+        };
+        with_domain_lock(|cr| {
+            let root: BoxRoot<Weather> = value.to_boxroot(cr);
+            assert_eq!(root.get(cr).tag_value(), internal::tag::DOUBLE_ARRAY);
+            assert_eq!(root.to_rust::<Weather>(cr), value);
+        });
+    }
+}
+
+mod recursive_targets {
+    use super::*;
+
+    #[derive(ToOCaml, FromOCaml, DefaultOCamlMapping, Debug, PartialEq)]
+    struct Chain {
+        weight: f64,
+        next: Option<Box<Chain>>,
+    }
+
+    #[derive(ToOCaml, FromOCaml, DefaultOCamlMapping, Debug, PartialEq)]
+    #[ocaml(as_ = "Chain")]
+    struct SameChain {
+        weight: f64,
+        next: Option<Box<Self>>,
+    }
+
+    #[test]
+    fn test_target_of_type_that_uses_self() {
+        let value = SameChain {
+            weight: 1.5,
+            next: Some(Box::new(SameChain {
+                weight: 2.5,
+                next: None,
+            })),
+        };
+        with_domain_lock(|cr| {
+            let root: BoxRoot<Chain> = value.to_boxroot(cr);
+            assert_eq!(root.to_rust::<SameChain>(cr), value);
+            assert_eq!(root.to_rust::<Chain>(cr).weight, 1.5);
         });
     }
 }
