@@ -6,7 +6,7 @@ use quote::{format_ident, quote, quote_spanned};
 use syn::{spanned::Spanned, Error};
 
 use crate::export::{
-    core::{ExportedFnData, InteropTypeDetail},
+    core::{ExportedFnData, InteropTypeDetail, PrimitiveInteropType},
     returns::body_as_expression,
 };
 
@@ -17,11 +17,24 @@ fn process_function_arguments(
     let mut extern_c_fn_params_sig_parts = Vec::new();
     let mut initializations = Vec::new();
 
-    for arg in &data.processed_args {
+    for (idx, arg) in data.processed_args.iter().enumerate() {
         let original_pat = &arg.pattern;
         let original_rust_ty = &arg.original_rust_type;
 
         match &arg.type_detail {
+            InteropTypeDetail::Primitive {
+                primitive_type: PrimitiveInteropType::Bool,
+                ..
+            } => {
+                let raw_ident = format_ident!("__ocaml_interop_arg_{}", idx);
+                let sig_part = quote_spanned! {original_rust_ty.span()=> #raw_ident: isize };
+                extern_c_fn_params_sig_parts.push(sig_part);
+
+                let init_part = quote_spanned! {original_rust_ty.span()=>
+                    let #original_pat: #original_rust_ty = #raw_ident != 0;
+                };
+                initializations.push(init_part);
+            }
             InteropTypeDetail::Primitive { .. } => {
                 let sig_part =
                     quote_spanned! {original_rust_ty.span()=> #original_pat: #original_rust_ty };
@@ -75,6 +88,19 @@ fn process_return_type(data: &ExportedFnData) -> Result<(TokenStream, TokenStrea
             quote_spanned! {body_span=>
                 #fn_body; // Execute for side effects
                 ::ocaml_interop::internal::UNIT // Return OCaml's unit
+            },
+        )),
+        // An `[@untagged]` value is an `intnat` for OCaml, that uses the whole register. A
+        // Rust `bool` only sets the lowest byte in some architectures (e.g., x86-64), and the
+        // others can have anything.
+        InteropTypeDetail::Primitive {
+            original_rust_type,
+            primitive_type: PrimitiveInteropType::Bool,
+        } => Ok((
+            quote_spanned! {user_return_type_ast.span()=> -> isize },
+            quote_spanned! {body_span=>
+                let result_from_body: #original_rust_type = #fn_body;
+                result_from_body as isize
             },
         )),
         InteropTypeDetail::Primitive {

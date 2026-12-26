@@ -414,6 +414,16 @@ pub fn rust_twice_untagged(_cr: &mut OCamlRuntime, num: isize) -> isize {
     num * 2
 }
 
+#[ocaml_interop::export(bytecode = "rust_is_odd_byte")]
+pub fn rust_is_odd(_cr: &mut OCamlRuntime, num: i64) -> bool {
+    num & 1 != 0
+}
+
+#[ocaml_interop::export(noalloc, bytecode = "rust_is_odd_noalloc_byte")]
+pub fn rust_is_odd_noalloc(_cr: &OCamlRuntime, num: i64) -> bool {
+    num & 1 != 0
+}
+
 #[ocaml_interop::export(noalloc, bytecode = "rust_negate_byte")]
 pub fn rust_negate(_cr: &OCamlRuntime, b: bool) -> bool {
     !b

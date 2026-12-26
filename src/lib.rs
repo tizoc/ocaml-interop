@@ -270,10 +270,6 @@ pub mod internal {
         unsafe { ocaml_sys::int_val(val) }
     }
 
-    pub fn bool_val(val: super::RawOCaml) -> bool {
-        int_val(val) != 0
-    }
-
     // To bypass ocaml_sys::caml_sys_double_val unsafe declaration
     pub fn float_val(val: super::RawOCaml) -> f64 {
         unsafe { ocaml_sys::caml_sys_double_val(val) }
@@ -297,10 +293,6 @@ pub mod internal {
 
     pub fn alloc_float(val: f64) -> super::RawOCaml {
         unsafe { ocaml_sys::caml_copy_double(val) }
-    }
-
-    pub fn make_ocaml_bool(val: bool) -> super::RawOCaml {
-        unsafe { ocaml_sys::val_int(val as isize) }
     }
 
     pub fn make_ocaml_int(val: isize) -> super::RawOCaml {

@@ -17,6 +17,13 @@ external negate : (bool[@untagged]) -> (bool[@untagged])
   = "rust_negate_byte" "rust_negate"
 [@@noalloc]
 
+external is_odd : (int64[@unboxed]) -> (bool[@untagged])
+  = "rust_is_odd_byte" "rust_is_odd"
+
+external is_odd_noalloc : (int64[@unboxed]) -> (bool[@untagged])
+  = "rust_is_odd_noalloc_byte" "rust_is_odd_noalloc"
+[@@noalloc]
+
 external half : (float[@unboxed]) -> (float[@unboxed])
   = "rust_half_byte" "rust_half"
 
@@ -47,6 +54,19 @@ let test_primitives () =
   Alcotest.(check bool) "true" false (negate true);
   Alcotest.(check bool) "false" true (negate false);
   Alcotest.(check (float 0.0)) "float" 1.25 (half 2.5)
+
+(* The compiled code of these functions can leave the other bits of the number in the
+   register that has the result, at least in x86-64 *)
+let test_bool_results () =
+  for num = 0 to 1000 do
+    let expected = num mod 2 = 1 in
+    let check = Alcotest.(check int) (string_of_int num) in
+    check (Bool.to_int expected) (Bool.to_int (is_odd (Int64.of_int num)));
+    check (Bool.to_int expected)
+      (Bool.to_int (is_odd_noalloc (Int64.of_int num)));
+    Alcotest.(check bool) "In a condition" expected
+      (if is_odd_noalloc (Int64.of_int num) then true else false)
+  done
 
 let test_values () =
   Alcotest.(check string) "2 arguments" "foobar" (concat "foo" "bar")
@@ -79,6 +99,7 @@ let () =
       ( "calls",
         [
           test_case "convert_primitives" `Quick test_primitives;
+          test_case "convert_bool_results" `Quick test_bool_results;
           test_case "pass_values" `Quick test_values;
           test_case "pass_5_arguments" `Quick test_5_arguments;
           test_case "pass_6_arguments" `Quick test_6_arguments;

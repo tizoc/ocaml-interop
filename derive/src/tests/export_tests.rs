@@ -798,14 +798,15 @@ fn test_bool_arg_and_return() {
 
     let expected_expansion = quote! {
         #[no_mangle]
-        pub extern "C" fn process_bool(val: bool) -> bool {
+        pub extern "C" fn process_bool(__ocaml_interop_arg_0: isize) -> isize {
             let result = ::std::panic::catch_unwind(::std::panic::AssertUnwindSafe(|| {
                 let mut __ocaml_interop_runtime = unsafe { ::ocaml_interop::internal::local_runtime_handle() };
                 let cr : &mut OCamlRuntime = &mut __ocaml_interop_runtime;
+                let val: bool = __ocaml_interop_arg_0 != 0;
                 let result_from_body: bool = {
                     !val
                 };
-                result_from_body
+                result_from_body as isize
             }));
             match result {
                 Ok(value) => value,
@@ -855,7 +856,7 @@ fn test_bytecode_all_primitives_args_and_return() {
         pub extern "C" fn process_all_primitives(
             arg_i64: i64,
             arg_f64: f64,
-            arg_bool: bool,
+            __ocaml_interop_arg_2: isize,
             arg_isize: isize,
             arg_i32: i32,
             arg_ocaml_int: ::ocaml_interop::RawOCaml
@@ -863,6 +864,7 @@ fn test_bytecode_all_primitives_args_and_return() {
             let result = ::std::panic::catch_unwind(::std::panic::AssertUnwindSafe(|| {
                 let mut __ocaml_interop_runtime = unsafe { ::ocaml_interop::internal::local_runtime_handle() };
                 let cr: &mut OCamlRuntime = &mut __ocaml_interop_runtime;
+                let arg_bool: bool = __ocaml_interop_arg_2 != 0;
                 let arg_ocaml_int: OCaml<OCamlInt> = unsafe { ::ocaml_interop::OCaml::<OCamlInt>::new(cr, arg_ocaml_int) };
                 let result_from_body: i64 = {
                     let ocaml_int_val: i64 = arg_ocaml_int.to_rust();
@@ -910,7 +912,7 @@ fn test_bytecode_all_primitives_args_and_return() {
             let result = process_all_primitives(
                 ::ocaml_interop::internal::int64_val(__ocaml_interop_arg_0),
                 ::ocaml_interop::internal::float_val(__ocaml_interop_arg_1),
-                ::ocaml_interop::internal::bool_val(__ocaml_interop_arg_2),
+                ::ocaml_interop::internal::int_val(__ocaml_interop_arg_2),
                 ::ocaml_interop::internal::int_val(__ocaml_interop_arg_3),
                 ::ocaml_interop::internal::int32_val(__ocaml_interop_arg_4),
                 __ocaml_interop_arg_5
