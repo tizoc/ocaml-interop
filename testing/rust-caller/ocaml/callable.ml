@@ -177,12 +177,19 @@ let describe_10 a b c d e f g h i j =
 let register_late_function () =
   Callback.register "late_function" (fun n -> n + 1)
 
+let rec is_even n = n = 0 || is_odd (n - 1)
+and is_odd n = n <> 0 && is_even (n - 1)
+
 external rust_at_exit : int -> unit = "rust_at_exit"
 
 let () = at_exit (fun () -> rust_at_exit 42)
 
 let () =
   Callback.register "register_late_function" register_late_function;
+  Callback.register "is_even" is_even;
+  Callback.register "is_odd" is_odd;
+  Callback.register "not_a_function" 1;
+  Callback.register "also_not_a_function" "text";
   Callback.register "map_floats" map_floats;
   Callback.register "describe_4" describe_4;
   Callback.register "describe_10" describe_10;

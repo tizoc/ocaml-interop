@@ -86,6 +86,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Converting an `OCamlBytes` into a `String` could result in invalid UTF-8. Now the invalid sequences are
   replaced, as it is done for OCaml strings.
 - Panic messages with null bytes are preserved when raised as OCaml exceptions.
+- Functions declared with `ocaml!` can be any of the ones that OCaml defines together with `let rec ... and ...`. Only
+  the first one worked. Calling something that is not a function, like an `int`, panics instead of crashing.
 
 ## [0.12.0] - 2025-05-16
 

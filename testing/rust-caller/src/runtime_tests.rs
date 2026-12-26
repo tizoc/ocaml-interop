@@ -19,6 +19,10 @@ use functions::twice as twice_raw;
 ocaml! {
     fn register_late_function(unit: ());
     fn late_function(num: OCamlInt) -> OCamlInt;
+    fn is_even(num: OCamlInt) -> bool;
+    fn is_odd(num: OCamlInt) -> bool;
+    fn not_a_function(num: OCamlInt) -> OCamlInt;
+    fn also_not_a_function(num: OCamlInt) -> OCamlInt;
 }
 
 #[test]
@@ -37,6 +41,28 @@ fn test_function_registered_after_a_failed_call() {
         assert_eq!(late_function(cr, &1i64).to_rust::<i64>(cr), 2);
         // Once found, it is not looked up again
         assert_eq!(late_function(cr, &2i64).to_rust::<i64>(cr), 3);
+    });
+}
+
+#[test]
+fn test_functions_that_are_defined_together() {
+    with_domain_lock(|cr| {
+        assert!(!is_even(cr, 7i64).to_rust::<bool>(cr));
+        assert!(is_odd(cr, 7i64).to_rust::<bool>(cr));
+    });
+}
+
+#[test]
+fn test_registered_values_that_are_not_functions() {
+    with_domain_lock(|cr| {
+        let results = [
+            catch_unwind(AssertUnwindSafe(|| drop(not_a_function(cr, 1i64)))),
+            catch_unwind(AssertUnwindSafe(|| drop(also_not_a_function(cr, 1i64)))),
+        ];
+        for result in results {
+            let message = *result.unwrap_err().downcast::<String>().unwrap();
+            assert!(message.contains("not registered"), "{message}");
+        }
     });
 }
 

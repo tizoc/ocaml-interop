@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 
 use crate::mlvalues::tag;
-use crate::mlvalues::{tag_val, RawOCaml};
+use crate::mlvalues::{is_block, tag_val, RawOCaml};
 use crate::value::OCaml;
 use crate::{OCamlRef, OCamlRuntime};
 use ocaml_sys::{
@@ -26,11 +26,11 @@ impl OCamlClosure {
             };
             caml_named_value(s.as_ptr())
         };
-        if named.is_null() || unsafe { tag_val(*named) } != tag::CLOSURE {
-            None
-        } else {
-            Some(OCamlClosure(named))
-        }
+        // The functions that are defined together (`let rec f ... and g ...`) share a block, and
+        // all of them but the first one are pointers to the middle of it, with their own tag.
+        let is_function = !named.is_null()
+            && unsafe { is_block(*named) && matches!(tag_val(*named), tag::CLOSURE | tag::INFIX) };
+        is_function.then_some(OCamlClosure(named))
     }
 
     /// Looks up a closure by name the first time, and keeps the result in `cache`.
