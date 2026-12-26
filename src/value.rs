@@ -33,7 +33,7 @@ impl<T> Copy for OCaml<'_, T> {}
 impl<T> Deref for OCaml<'_, T> {
     type Target = OCamlCell<T>;
 
-    fn deref(&self) -> OCamlRef<T> {
+    fn deref(&self) -> OCamlRef<'_, T> {
         self.as_ref()
     }
 }

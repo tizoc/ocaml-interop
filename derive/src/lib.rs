@@ -11,16 +11,6 @@ mod from_ocaml;
 mod ocaml_describer;
 mod to_ocaml;
 
-#[cfg(test)]
-mod tests {
-    mod common_tests;
-    mod export_tests;
-    mod from_ocaml_tests;
-    mod ocaml_describer_tests;
-    mod to_ocaml_tests;
-    mod to_ocaml_type_safety_tests;
-}
-
 fn export_internal_logic(
     attr_ts: proc_macro2::TokenStream,
     item_ts: proc_macro2::TokenStream,
@@ -76,4 +66,14 @@ pub fn from_ocaml_derive(input: TokenStream) -> TokenStream {
     from_ocaml::codegen::expand_from_ocaml(input_pm2)
         .unwrap_or_else(|err| err.to_compile_error())
         .into() // Convert proc_macro2::TokenStream back to proc_macro::TokenStream
+}
+
+#[cfg(test)]
+mod tests {
+    mod common_tests;
+    mod export_tests;
+    mod from_ocaml_tests;
+    mod ocaml_describer_tests;
+    mod to_ocaml_tests;
+    mod to_ocaml_type_safety_tests;
 }

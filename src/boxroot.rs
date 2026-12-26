@@ -59,7 +59,7 @@ impl<T> Drop for BoxRoot<T> {
 impl<T> Deref for BoxRoot<T> {
     type Target = OCamlCell<T>;
 
-    fn deref(&self) -> OCamlRef<T> {
+    fn deref(&self) -> OCamlRef<'_, T> {
         unsafe { &*(boxroot_get_ref(self.boxroot) as *const OCamlCell<T>) }
     }
 }

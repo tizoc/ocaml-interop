@@ -73,15 +73,15 @@ pub fn alloc_string<'a>(cr: &'a mut OCamlRuntime, s: &str) -> OCaml<'a, String> 
     }
 }
 
-pub fn alloc_int32(cr: &mut OCamlRuntime, i: i32) -> OCaml<OCamlInt32> {
+pub fn alloc_int32(cr: &mut OCamlRuntime, i: i32) -> OCaml<'_, OCamlInt32> {
     unsafe { OCaml::new(cr, caml_copy_int32(i)) }
 }
 
-pub fn alloc_int64(cr: &mut OCamlRuntime, i: i64) -> OCaml<OCamlInt64> {
+pub fn alloc_int64(cr: &mut OCamlRuntime, i: i64) -> OCaml<'_, OCamlInt64> {
     unsafe { OCaml::new(cr, caml_copy_int64(i)) }
 }
 
-pub fn alloc_double(cr: &mut OCamlRuntime, d: f64) -> OCaml<OCamlFloat> {
+pub fn alloc_double(cr: &mut OCamlRuntime, d: f64) -> OCaml<'_, OCamlFloat> {
     unsafe { OCaml::new(cr, caml_copy_double(d)) }
 }
 
@@ -120,7 +120,7 @@ pub fn alloc_error<'a, A, Err>(
 }
 
 #[doc(hidden)]
-pub unsafe fn alloc_tuple<T>(cr: &mut OCamlRuntime, size: usize) -> OCaml<T> {
+pub unsafe fn alloc_tuple<T>(cr: &mut OCamlRuntime, size: usize) -> OCaml<'_, T> {
     let ocaml_tuple = caml_alloc_tuple(size);
     OCaml::new(cr, ocaml_tuple)
 }

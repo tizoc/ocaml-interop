@@ -159,9 +159,9 @@ fn generate_bytecode_function(
         quote! { result }
     };
 
-    let (params, raw_args_setup) = if arg_count <= MAX_DIRECT_BYTECODE_ARGS {
+    let (attrs, params, raw_args_setup) = if arg_count <= MAX_DIRECT_BYTECODE_ARGS {
         let params = quote! { #(#raw_arg_idents: ::ocaml_interop::RawOCaml),* };
-        (params, quote! {})
+        (quote! {}, params, quote! {})
     } else {
         let params = quote! {
             argv: *mut ::ocaml_interop::RawOCaml,
@@ -176,15 +176,17 @@ fn generate_bytecode_function(
                 }
             }
             #(
-                #[allow(clippy::not_unsafe_ptr_arg_deref)]
                 let #raw_arg_idents = unsafe { ::core::ptr::read(argv.add(#indices)) };
             )*
         };
-        (params, setup)
+        // Only the OCaml runtime calls this function
+        let attrs = quote! { #[allow(clippy::not_unsafe_ptr_arg_deref)] };
+        (attrs, params, setup)
     };
 
     Ok(quote! {
         #[no_mangle]
+        #attrs
         #visibility extern "C" fn #bytecode_fn_name(#params) -> ::ocaml_interop::RawOCaml {
             #raw_args_setup
             let result = #native_fn_name(#(#native_call_args),*);

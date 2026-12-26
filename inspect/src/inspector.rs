@@ -44,7 +44,7 @@ impl ValueInspector {
 
     /// Get a compact single-line representation of the value.
     pub fn compact(&self) -> String {
-        self.compact_repr(&self.repr, 0)
+        Self::compact_repr(&self.repr, 0)
     }
 
     /// Recursively inspect an OCaml value with depth tracking.
@@ -70,7 +70,7 @@ impl ValueInspector {
 
     /// Inspect an immediate (non-block) value.
     unsafe fn inspect_immediate(raw: RawOCaml) -> ValueRepr {
-        let value = raw as isize;
+        let value: isize = raw;
 
         // OCaml integers are represented as (value << 1) | 1
         let interpretation = if value & 1 == 1 {
@@ -214,13 +214,13 @@ impl ValueInspector {
     fn describe_custom_block(tag: u8) -> String {
         match tag {
             t if t == NO_SCAN => "abstract/custom block".to_string(),
-            t if t == 255 => "bigarray or similar".to_string(),
+            255 => "bigarray or similar".to_string(),
             _ => format!("custom block (tag {})", tag),
         }
     }
 
     /// Create a compact representation that fits on one line.
-    fn compact_repr(&self, repr: &ValueRepr, depth: usize) -> String {
+    fn compact_repr(repr: &ValueRepr, depth: usize) -> String {
         const MAX_COMPACT_DEPTH: usize = 3;
 
         if depth > MAX_COMPACT_DEPTH {
@@ -248,13 +248,13 @@ impl ValueInspector {
                     format!(
                         "{} [{}]",
                         interpretation,
-                        self.compact_repr(&fields[0], depth + 1)
+                        Self::compact_repr(&fields[0], depth + 1)
                     )
                 } else {
                     let field_reprs: Vec<String> = fields
                         .iter()
                         .take(3)
-                        .map(|f| self.compact_repr(f, depth + 1))
+                        .map(|f| Self::compact_repr(f, depth + 1))
                         .collect();
                     let fields_str = if fields.len() > 3 {
                         format!("{}, ...", field_reprs.join(", "))

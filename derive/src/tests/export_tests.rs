@@ -809,6 +809,7 @@ fn test_bytecode_all_primitives_args_and_return() {
 
     let expected_bytecode_part = quote! {
         #[no_mangle]
+        #[allow(clippy::not_unsafe_ptr_arg_deref)]
         pub extern "C" fn process_all_primitives_byte(
             argv: *mut ::ocaml_interop::RawOCaml,
             argn: ::std::os::raw::c_int
@@ -823,17 +824,11 @@ fn test_bytecode_all_primitives_args_and_return() {
                     );
                 }
             }
-            #[allow(clippy::not_unsafe_ptr_arg_deref)]
             let __ocaml_interop_arg_0 = unsafe { ::core::ptr::read(argv.add(0usize)) };
-            #[allow(clippy::not_unsafe_ptr_arg_deref)]
             let __ocaml_interop_arg_1 = unsafe { ::core::ptr::read(argv.add(1usize)) };
-            #[allow(clippy::not_unsafe_ptr_arg_deref)]
             let __ocaml_interop_arg_2 = unsafe { ::core::ptr::read(argv.add(2usize)) };
-            #[allow(clippy::not_unsafe_ptr_arg_deref)]
             let __ocaml_interop_arg_3 = unsafe { ::core::ptr::read(argv.add(3usize)) };
-            #[allow(clippy::not_unsafe_ptr_arg_deref)]
             let __ocaml_interop_arg_4 = unsafe { ::core::ptr::read(argv.add(4usize)) };
-            #[allow(clippy::not_unsafe_ptr_arg_deref)]
             let __ocaml_interop_arg_5 = unsafe { ::core::ptr::read(argv.add(5usize)) };
             let result = process_all_primitives(
                 ::ocaml_interop::internal::int64_val(__ocaml_interop_arg_0),

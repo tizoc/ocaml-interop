@@ -139,7 +139,7 @@ impl DuneBuilder {
             command.arg("--profile").arg(&self.profile);
         }
 
-        command.arg(target_path_str.to_string());
+        command.arg(target_path_str);
         command.args(&self.dune_args);
 
         let status = command
