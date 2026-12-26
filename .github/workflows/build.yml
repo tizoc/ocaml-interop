@@ -36,6 +36,7 @@ jobs:
       - name: Settings for cargo in OSX
         if: runner.os == 'macOS'
         run: |
+            mkdir -p ~/.cargo
             echo '[build]' >> ~/.cargo/config.toml
             echo 'rustflags = ["-C", "link-args=-Wl,-undefined,dynamic_lookup"]' >> ~/.cargo/config.toml
       - run: opam install dune alcotest base
