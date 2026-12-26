@@ -34,6 +34,18 @@ module Rust = struct
     = "" "rust_add_unboxed_floats_noalloc"
   [@@unboxed] [@@noalloc]
 
+  external return_describe : int -> string = "rust_return_describe"
+
+  external return_same : string -> (bool[@untagged]) -> string
+    = "" "rust_return_same"
+
+  external return_unit : int -> (bool[@untagged]) -> unit
+    = "" "rust_return_unit"
+
+  external return_noalloc : (float[@unboxed]) -> (float[@unboxed])
+    = "" "rust_return_noalloc"
+  [@@noalloc]
+
   type distances = { first : float; second : float }
 
   external total_distance_noalloc : distances -> (float[@unboxed])
@@ -108,6 +120,22 @@ let test_add_unboxed_floats_noalloc () =
   Alcotest.(check (float 0.0))
     "Add two unboxed floats" 60.0
     (Rust.add_unboxed_floats_noalloc 10.0 50.0)
+
+let test_return () =
+  let check_string = Alcotest.(check string) in
+  check_string "Before the end" "negative" (Rust.return_describe (-1));
+  check_string "In a loop" "odd, divided by 3" (Rust.return_describe 9);
+  check_string "In a match" "zero" (Rust.return_describe 0);
+  check_string "At the end" "big" (Rust.return_describe 102);
+  check_string "At the end" "other" (Rust.return_describe 7);
+  check_string "An argument" "text" (Rust.return_same "text" true);
+  check_string "Not the argument" "different" (Rust.return_same "text" false);
+  Alcotest.(check bool) "Unit" true (Rust.return_unit 0 true = ());
+  Alcotest.(check bool) "Unit" true (Rust.return_unit 1 false = ());
+  Alcotest.(check (float 0.0)) "Without allocations" 0.0
+    (Rust.return_noalloc (-1.5));
+  Alcotest.(check (float 0.0)) "Without allocations" 1.5
+    (Rust.return_noalloc 1.5)
 
 let test_total_distance_noalloc () =
   (* Converting the fields allocates in the major heap, which must not have any
@@ -360,6 +388,7 @@ let () =
           test_case "Rust.twice_unboxed_float" `Quick test_twice_unboxed_float;
           test_case "Rust.add_unboxed_floats_noalloc" `Quick
             test_add_unboxed_floats_noalloc;
+          test_case "Rust.return" `Quick test_return;
           test_case "Rust.total_distance_noalloc" `Quick
             test_total_distance_noalloc;
           test_case "Rust.increment_bytes" `Quick test_increment_bytes;

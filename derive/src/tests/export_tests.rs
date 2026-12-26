@@ -593,6 +593,39 @@ fn test_lifetimes_in_ocaml_types() {
 }
 
 #[test]
+fn test_return_leaves_the_body() {
+    let expanded = |input_function| {
+        export_internal_logic(quote! {}, input_function)
+            .unwrap()
+            .to_string()
+    };
+    let count = |text: &str, word: &str| text.split(' ').filter(|w| *w == word).count();
+
+    let with_returns = expanded(quote! {
+        pub fn f(cr: &mut OCamlRuntime, a: OCaml<String>, b: bool) -> OCaml<String> {
+            let closure = |x: i64| { return x; };
+            fn function(x: i64) -> i64 { return x; }
+            while b {
+                if b { return a; }
+            }
+            match b { true => return a, false => { return a } }
+        }
+    });
+    assert_eq!(count(&with_returns, "return"), 2, "{with_returns}");
+    assert_eq!(count(&with_returns, "break"), 3, "{with_returns}");
+    assert!(
+        with_returns.contains("break '__ocaml_interop_body a"),
+        "{with_returns}"
+    );
+
+    // The body is not labelled if it isn't necessary
+    let without_returns = expanded(quote! {
+        pub fn f(cr: &mut OCamlRuntime, a: OCaml<String>) -> OCaml<String> { a }
+    });
+    assert!(!without_returns.contains("__ocaml_interop_body"));
+}
+
+#[test]
 fn test_error_no_args_other_than_runtime() {
     let attributes = quote! {};
     let input_function = quote! {

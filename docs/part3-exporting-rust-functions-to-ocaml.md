@@ -63,6 +63,8 @@ When OCaml invokes an exported Rust function:
 -   **Direct Primitive Type Returns:** Certain Rust primitive types can be returned directly. For a detailed
     list and explanation of these mappings, see Section 3.7 "Direct Primitive Type Mapping". This
     includes types like `f64`, `i64`, `i32`, `bool`, `isize`, and `()`.
+-   **`return`:** It can be used in the body as in any other function, except in the arguments of a macro
+    (e.g., `my_macro!(return value)`), where the attribute can't see it.
 
 ### 3.4 Panic Handling Mechanisms
 

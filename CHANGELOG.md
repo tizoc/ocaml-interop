@@ -40,6 +40,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - Functions exported with `#[ocaml_interop::export]` could store OCaml values in places that outlive the call,
   without rooting them. Now that doesn't compile.
+- `return` can be used in functions exported with `#[ocaml_interop::export]` that return `OCaml<T>` or `()`.
 - Lifetimes are accepted in the types of the functions exported with `#[ocaml_interop::export]`, as in
   `OCaml<'_, String>`.
 - **Breaking**: `#[ocaml_interop::export]` rejects `extern "C-unwind"` functions. They were accepted, but exported as

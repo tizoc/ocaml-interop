@@ -5,7 +5,10 @@ use proc_macro2::TokenStream;
 use quote::{format_ident, quote, quote_spanned};
 use syn::{spanned::Spanned, Error};
 
-use crate::export::{core::ExportedFnData, core::InteropTypeDetail};
+use crate::export::{
+    core::{ExportedFnData, InteropTypeDetail},
+    returns::body_as_expression,
+};
 
 /// Generate function parameter signature and initialization code for arguments
 fn process_function_arguments(
@@ -63,12 +66,13 @@ fn process_function_arguments(
 /// Generate return type signature and expression logic
 fn process_return_type(data: &ExportedFnData) -> Result<(TokenStream, TokenStream), Error> {
     let user_return_type_ast = &data.user_return_type_ast;
-    let fn_body = &data.original_fn_block;
+    let body_span = data.original_fn_block.span();
+    let fn_body = body_as_expression(&data.original_fn_block);
 
     match &data.return_interop_detail {
         InteropTypeDetail::Unit => Ok((
             quote_spanned! {user_return_type_ast.span()=> -> ::ocaml_interop::RawOCaml },
-            quote_spanned! {fn_body.span()=>
+            quote_spanned! {body_span=>
                 #fn_body; // Execute for side effects
                 ::ocaml_interop::internal::UNIT // Return OCaml's unit
             },
@@ -79,7 +83,7 @@ fn process_return_type(data: &ExportedFnData) -> Result<(TokenStream, TokenStrea
             let ort_for_sig = original_rust_type.clone();
             Ok((
                 quote_spanned! {user_return_type_ast.span()=> -> #ort_for_sig },
-                quote_spanned! {fn_body.span()=>
+                quote_spanned! {body_span=>
                     let result_from_body: #original_rust_type = #fn_body;
                     result_from_body
                 },
@@ -87,7 +91,7 @@ fn process_return_type(data: &ExportedFnData) -> Result<(TokenStream, TokenStrea
         }
         InteropTypeDetail::OCaml { wrapper_type, .. } => Ok((
             quote_spanned! {user_return_type_ast.span()=> -> ::ocaml_interop::RawOCaml },
-            quote_spanned! {fn_body.span()=>
+            quote_spanned! {body_span=>
                 let result_from_body: #wrapper_type = #fn_body;
                 unsafe { result_from_body.raw() } // OCaml<T>.raw() returns RawOCaml
             },

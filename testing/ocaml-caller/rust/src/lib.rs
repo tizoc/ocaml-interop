@@ -442,3 +442,54 @@ pub fn rust_panic_with(_cr: &mut OCamlRuntime, message: OCaml<String>) {
     let message: String = message.to_rust();
     panic!("{message}");
 }
+
+#[ocaml_interop::export]
+pub fn rust_return_describe(cr: &mut OCamlRuntime, num: OCaml<OCamlInt>) -> OCaml<String> {
+    let num: i64 = num.to_rust();
+    // These ones don't return from the exported function
+    let is_even = |n: i64| {
+        return n % 2 == 0;
+    };
+    fn is_big(n: i64) -> bool {
+        return n > 100;
+    }
+    if num < 0 {
+        return "negative".to_ocaml(cr);
+    }
+    for divisor in 2..num {
+        if num % divisor == 0 && !is_even(num) {
+            return format!("odd, divided by {divisor}").to_ocaml(cr);
+        }
+    }
+    match num {
+        0 => return "zero".to_ocaml(cr),
+        n if is_big(n) => "big".to_ocaml(cr),
+        _ => "other".to_ocaml(cr),
+    }
+}
+
+#[ocaml_interop::export]
+pub fn rust_return_same(cr: &mut OCamlRuntime, text: OCaml<String>, same: bool) -> OCaml<String> {
+    if same {
+        return text;
+    }
+    "different".to_ocaml(cr)
+}
+
+#[ocaml_interop::export]
+pub fn rust_return_unit(cr: &mut OCamlRuntime, counter: BoxRoot<OCamlInt>, unwind: bool) {
+    if counter.to_rust::<i64>(cr) == 0 {
+        return;
+    }
+    if unwind {
+        panic!("not zero");
+    }
+}
+
+#[ocaml_interop::export(noalloc)]
+pub fn rust_return_noalloc(_cr: &OCamlRuntime, num: f64) -> f64 {
+    if num < 0.0 {
+        return 0.0;
+    }
+    num
+}
