@@ -1,0 +1,11 @@
+(executables
+ (names binding_generation_example)
+ (libraries binding_generation_rust_lib threads.posix))
+
+(rule
+ (copy rust/generated_bindings.ml generated_bindings.ml))
+
+(rule
+ (alias runtest)
+ (action
+  (run ./binding_generation_example.exe)))

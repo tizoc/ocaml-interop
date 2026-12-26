@@ -113,6 +113,23 @@ let result = rust_twice_boxed_int 123L in
 (* ... *)
 ```
 
+### Generate the OCaml declarations
+
+```rust
+// In a program that is a part of the build
+use ocaml_interop_bindgen::{signature, Module};
+
+let mut root = Module::new();
+root.external_as(
+    "rust_twice_boxed_int",
+    signature!(my_rust_lib::twice_boxed_int),
+);
+print!("{}", root.render()?);
+```
+
+The types are generated too. See the
+[guide](https://docs.rs/ocaml-interop/latest/ocaml_interop/user_guides/part8_binding_generation/).
+
 ## References and links
 
 - OCaml Manual: [Chapter 20  Interfacing C with OCaml](https://caml.inria.fr/pub/docs/manual-ocaml/intfc.html).

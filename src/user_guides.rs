@@ -23,3 +23,6 @@ pub mod part6_advanced_topics {}
 
 #[doc = include_str!("../docs/part7-build-and-link-instructions.md")]
 pub mod part7_build_and_link_instructions {}
+
+#[doc = include_str!("../docs/part8-binding-generation.md")]
+pub mod part8_binding_generation {}

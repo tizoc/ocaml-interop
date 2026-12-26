@@ -49,6 +49,15 @@ Function Interface (FFI) calls and progressing to more advanced concepts.
 - [Part 7: Build and Link Instructions](user_guides::part7_build_and_link_instructions)
   - 7.1 OCaml Programs Calling Rust Code
   - 7.2 Rust Programs Calling OCaml Code
+- [Part 8: Binding Generation](user_guides::part8_binding_generation)
+  - 8.1 Overview
+  - 8.2 Describe the Types
+  - 8.3 Choose What to Declare
+  - 8.4 How the Types Are Declared
+  - 8.5 Types That Are Already Defined in OCaml
+  - 8.6 What Is Not Possible
+  - 8.7 Dune Integration
+  - 8.8 Use the Bindings
 
 ### References and Further Reading
 
@@ -59,4 +68,3 @@ Function Interface (FFI) calls and progressing to more advanced concepts.
 - [CAMLroot: revisiting the OCaml FFI](https://arxiv.org/abs/1812.04905).
 - [caml-oxide](https://github.com/stedolan/caml-oxide), the code from that paper.
 - [ocaml-rs](https://github.com/zshipko/ocaml-rs), another OCaml<->Rust FFI library.
-

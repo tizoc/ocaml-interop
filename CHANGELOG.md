@@ -25,6 +25,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Default type mappings**: `DefaultOCamlMapping` trait for automatic type inference in derive macros.
 - The lifetimes of a type are not added to the one in its `#[ocaml(as_ = "...")]` attribute, and they can have any name.
   Then a type that borrows its data can be converted to the same OCaml type as the one that owns it.
+- **Binding generation**: The new `ocaml-interop-bindgen` crate generates the OCaml declarations of the types and of the
+  functions exported with `#[ocaml_interop::export]`. See Part 8 of the guide.
 - Functions exported with `#[ocaml_interop::export]` that need a bytecode stub get one automatically. The `bytecode`
   attribute is only necessary to choose its name.
 - **Flexible function parameters**: OCaml functions can now accept both `OCamlRef` arguments and convertible Rust values.

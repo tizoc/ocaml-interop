@@ -104,6 +104,8 @@ field-by-field mapping.
     record from OCaml, `f64` fields are read directly without allocation, while non-`f64` fields
     (such as a transparent float newtype) allocate a temporary boxed float in the OCaml major heap
     without triggering a GC cycle.
+*   **OCaml Definition:** Instead of writing it by hand, it can be generated. See
+    [Part 8](crate::user_guides::part8_binding_generation).
 *   **Conversion Methods:**
     *   **From OCaml to Rust:** Once the [`FromOCaml<T>`](FromOCaml) trait is implemented via the derive macro,
         an `OCaml<YourRecordMarker>` (where `YourRecordMarker` is the Rust marker type for the OCaml
