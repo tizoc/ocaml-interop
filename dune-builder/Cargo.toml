@@ -1,7 +1,11 @@
 [package]
 name = "ocaml-interop-dune-builder"
 version = "0.12.0"
-edition = "2021"
+authors = ["Bruno Deferrari <utizoc@gmail.com>"]
 license = "MIT"
 description = "A helper crate for ocaml-interop build scripts to build OCaml code using Dune."
+homepage = "https://github.com/tizoc/ocaml-interop"
+repository = "https://github.com/tizoc/ocaml-interop"
+keywords = ["ocaml", "rust", "ffi", "interop", "dune"]
+edition = "2021"
 

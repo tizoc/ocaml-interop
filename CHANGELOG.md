@@ -10,8 +10,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Added
 
 - Enhanced validation for functions using `#[ocaml_interop::export]`:
-    * Functions must be public (`pub`).
-    * Functions cannot be `async`.
+    * **Breaking**: Functions must be public (`pub`). Private functions were accepted before.
+    * **Breaking**: Functions cannot be `async`. They were accepted before.
     * Functions cannot have generic parameters.
     * Functions cannot be variadic.
 - `ocaml-interop-inspect` crate to inspect runtime OCaml values.
@@ -44,7 +44,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Removed
 
-- All struct/enum mapping declarative macros. Use the derive macros instead.
+- **Breaking**: All struct/enum mapping declarative macros, like `impl_conv_ocaml_record!`, `ocaml_alloc_variant!` or
+  `ocaml_unpack_polymorphic_variant!`. Use the derive macros instead.
 - **Breaking**: `OCamlRuntimeStartupGuard` can't be used as an `OCamlRuntime` anymore. The domain lock is not
   held through the guard, so the program crashed when it was. Use `OCamlRuntime::with_domain_lock` instead.
 
