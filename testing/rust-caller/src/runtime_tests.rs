@@ -5,7 +5,8 @@
 
 use crate::{twice, with_domain_lock};
 use ocaml_interop::{
-    ocaml, BoxRoot, OCaml, OCamlFloat, OCamlInt, OCamlParam, OCamlRef, OCamlRuntime, ToOCaml,
+    ocaml, BoxRoot, OCaml, OCamlFloat, OCamlInt, OCamlList, OCamlParam, OCamlRef, OCamlRuntime,
+    ToOCaml,
 };
 use std::panic::{catch_unwind, AssertUnwindSafe};
 
@@ -163,20 +164,35 @@ fn test_rooted_arguments_are_used_directly() {
 }
 
 #[test]
-fn test_roots_need_the_domain_lock() {
+fn test_immediate_values_are_rooted_without_the_domain_lock() {
     with_domain_lock(|cr| {
-        let mut root: BoxRoot<OCamlInt> = 1i64.to_boxroot(cr);
-        cr.releasing_runtime(|| {
-            let result = catch_unwind(|| {
-                BoxRoot::new(OCaml::of_i32(2));
-            });
-            assert!(result.is_err());
-            let result = catch_unwind(AssertUnwindSafe(|| {
-                root.keep(OCaml::of_i32(2));
-            }));
-            assert!(result.is_err());
+        let mut list: BoxRoot<OCamlList<String>> = vec!["a".to_owned()].to_boxroot(cr);
+        let (nil, number) = cr.releasing_runtime(|| {
+            // The previous value has a real root, that is deleted here
+            list.keep(OCaml::nil());
+            let nil: BoxRoot<OCamlList<String>> = OCaml::nil().root();
+            (nil, OCaml::of_i32(2).root())
         });
-        assert_eq!(root.to_rust::<i64>(cr), 1);
+        assert!(cr.get(&list).is_empty());
+        assert!(cr.get(&nil).is_empty());
+        assert_eq!(number.to_rust::<i64>(cr), 2);
+    });
+}
+
+#[test]
+fn test_roots_change_between_immediate_and_heap_values() {
+    with_domain_lock(|cr| {
+        let mut root: BoxRoot<Option<String>> = OCaml::none().root();
+        for n in 0..20 {
+            // Includes two consecutive values of each kind
+            let text = (n % 4 < 2).then(|| format!("text {n}"));
+            let value = text.to_ocaml(cr);
+            root.keep(value);
+            crate::ocaml::gc_compact(cr, ());
+            // Reuses the memory of the values that were freed
+            let _: BoxRoot<OCamlList<String>> = vec!["other".to_owned(); 50_000].to_boxroot(cr);
+            assert_eq!(root.to_rust::<Option<String>>(cr), text);
+        }
     });
 }
 

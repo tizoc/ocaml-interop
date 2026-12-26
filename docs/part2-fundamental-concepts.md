@@ -19,8 +19,7 @@ Understanding these core types is essential for working safely with `ocaml-inter
     -   Create a `BoxRoot<T>` by:
         - Calling [`.to_boxroot(cr)`](ToOCaml::to_boxroot) on a Rust value to convert and root it.
         - Calling [`.root()`](OCaml::root) on an existing [`OCaml<T>`](OCaml) value.
-        - Calling [`BoxRoot::new(ocaml_val)`](BoxRoot::new) (panics if boxroot allocation fails or
-          if the current thread does not hold the domain lock).
+        - Calling [`BoxRoot::new(ocaml_val)`](BoxRoot::new) (panics if boxroot allocation fails).
     -   [`BoxRoot<T>`](BoxRoot) is `!Send` and `!Sync` because it interacts directly with OCaml's
         domain-specific GC state.
 

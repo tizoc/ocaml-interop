@@ -3,16 +3,43 @@
 use std::{marker::PhantomData, ops::Deref};
 
 use ocaml_boxroot_sys::{
-    boxroot_create, boxroot_delete, boxroot_error_string, boxroot_get, boxroot_get_ref,
-    boxroot_modify, BoxRoot as PrimitiveBoxRoot,
+    boxroot_create, boxroot_delete, boxroot_error_string, boxroot_get_ref, boxroot_modify,
+    BoxRoot as PrimitiveBoxRoot,
 };
 
-use crate::{memory::OCamlCell, OCaml, OCamlRef, OCamlRuntime};
+use crate::{memory::OCamlCell, mlvalues::is_long, OCaml, OCamlRef, OCamlRuntime, RawOCaml};
 
 /// `BoxRoot<T>` is a container for a rooted [`OCaml`]`<T>` value.
 pub struct BoxRoot<T: 'static> {
-    boxroot: PrimitiveBoxRoot,
+    slot: Slot,
     _marker: PhantomData<T>,
+}
+
+enum Slot {
+    /// Immediate values are not pointers, so the GC doesn't have to know about them. Only the
+    /// creation of a real root needs the domain lock.
+    Immediate(RawOCaml),
+    Rooted(PrimitiveBoxRoot),
+}
+
+impl Slot {
+    fn new(raw: RawOCaml) -> Self {
+        if is_long(raw) {
+            return Self::Immediate(raw);
+        }
+        match unsafe { boxroot_create(raw) } {
+            Some(boxroot) => Self::Rooted(boxroot),
+            None => boxroot_fail(),
+        }
+    }
+}
+
+impl Drop for Slot {
+    fn drop(&mut self) {
+        if let Self::Rooted(boxroot) = self {
+            unsafe { boxroot_delete(*boxroot) }
+        }
+    }
 }
 
 fn boxroot_fail() -> ! {
@@ -25,23 +52,17 @@ impl<T> BoxRoot<T> {
     ///
     /// # Panics
     ///
-    /// Panics if the current thread doesn't hold the domain lock. This is only possible with
-    /// immediate values, like the ones created by [`OCaml::of_i32`], because the others can't
-    /// exist without it.
+    /// Panics if the memory for the root can't be allocated.
     pub fn new(val: OCaml<T>) -> BoxRoot<T> {
-        if let Some(boxroot) = unsafe { boxroot_create(val.raw) } {
-            BoxRoot {
-                boxroot,
-                _marker: PhantomData,
-            }
-        } else {
-            boxroot_fail();
+        BoxRoot {
+            slot: Slot::new(val.raw),
+            _marker: PhantomData,
         }
     }
 
     /// Gets the value stored in this root as an [`OCaml`]`<T>`.
     pub fn get<'a>(&self, cr: &'a OCamlRuntime) -> OCaml<'a, T> {
-        unsafe { OCaml::new(cr, boxroot_get(self.boxroot)) }
+        cr.get(self)
     }
 
     /// Roots the OCaml value `val`, returning an [`OCamlRef`]`<T>`.
@@ -50,18 +71,15 @@ impl<T> BoxRoot<T> {
     ///
     /// Panics in the same case as [`BoxRoot::new`].
     pub fn keep<'tmp>(&'tmp mut self, val: OCaml<T>) -> OCamlRef<'tmp, T> {
-        unsafe {
-            if !boxroot_modify(&mut self.boxroot, val.raw) {
-                boxroot_fail();
+        match &mut self.slot {
+            Slot::Rooted(boxroot) if !is_long(val.raw) => {
+                if !unsafe { boxroot_modify(boxroot, val.raw) } {
+                    boxroot_fail();
+                }
             }
-            &*(boxroot_get_ref(self.boxroot) as *const OCamlCell<T>)
+            slot => *slot = Slot::new(val.raw),
         }
-    }
-}
-
-impl<T> Drop for BoxRoot<T> {
-    fn drop(&mut self) {
-        unsafe { boxroot_delete(self.boxroot) }
+        self
     }
 }
 
@@ -69,7 +87,11 @@ impl<T> Deref for BoxRoot<T> {
     type Target = OCamlCell<T>;
 
     fn deref(&self) -> OCamlRef<'_, T> {
-        unsafe { &*(boxroot_get_ref(self.boxroot) as *const OCamlCell<T>) }
+        let raw = match &self.slot {
+            Slot::Immediate(raw) => raw,
+            Slot::Rooted(boxroot) => boxroot_get_ref(*boxroot) as *const RawOCaml,
+        };
+        unsafe { OCamlCell::create_ref(raw) }
     }
 }
 
