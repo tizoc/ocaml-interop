@@ -7,15 +7,34 @@ use ocaml_interop_dune_builder::DuneBuilder;
 use std::{
     fs,
     path::{Path, PathBuf},
+    process::Command,
+    sync::Once,
 };
 
 const DUNE_PROJECT: &str = "(lang dune 2.6)";
+
+/// Makes opam use the switch of this repository in the test directories too. They are outside of
+/// the repository, so opam doesn't find its switch from there if it is a local one, as in CI.
+fn use_switch_of_repository() {
+    static INIT: Once = Once::new();
+    INIT.call_once(|| {
+        let output = Command::new("opam")
+            .args(["switch", "show"])
+            .current_dir(env!("CARGO_MANIFEST_DIR"))
+            .output()
+            .expect("Failed to run opam");
+        assert!(output.status.success(), "opam switch show: {output:?}");
+        let switch = String::from_utf8(output.stdout).unwrap();
+        std::env::set_var("OPAMSWITCH", switch.trim());
+    });
+}
 
 /// A directory outside of this repository, because it contains a Dune project.
 struct TestDir(PathBuf);
 
 impl TestDir {
     fn new(name: &str) -> Self {
+        use_switch_of_repository();
         let dir = std::env::temp_dir().join(format!("dune-builder-{name}-{}", std::process::id()));
         fs::create_dir_all(dir.join("rust")).unwrap();
         fs::create_dir_all(dir.join("ocaml")).unwrap();
