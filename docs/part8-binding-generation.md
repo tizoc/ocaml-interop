@@ -247,8 +247,8 @@ The crate needs the `rlib` type in `crate-type`, so that the generator can use i
 crate-type = ["staticlib", "cdylib", "rlib"]
 
 [dependencies]
-ocaml-interop = "0.12"
-ocaml-interop-bindgen = "0.12"
+ocaml-interop = "0.13"
+ocaml-interop-bindgen = "0.13"
 ```
 
 If you want library-only builds to avoid pulling in `ocaml-interop-bindgen`, make it an optional
@@ -256,8 +256,8 @@ dependency and gate the generator binary with `required-features`:
 
 ```toml
 [dependencies]
-ocaml-interop = "0.12"
-ocaml-interop-bindgen = { version = "0.12", optional = true }
+ocaml-interop = "0.13"
+ocaml-interop-bindgen = { version = "0.13", optional = true }
 
 [[bin]]
 name = "generate_bindings"

@@ -1,6 +1,6 @@
 [package]
 name = "ocaml-interop-inspect"
-version = "0.12.0"
+version = "0.13.0"
 authors = ["Bruno Deferrari <utizoc@gmail.com>"]
 license = "MIT"
 description = "Runtime value inspection utilities for OCaml interop debugging"

@@ -1,6 +1,6 @@
 [package]
 name = "ocaml-interop"
-version = "0.12.0" # remember to update html_root_url
+version = "0.13.0" # remember to update html_root_url
 authors = ["Bruno Deferrari <utizoc@gmail.com>"]
 license = "MIT"
 description = "Utilities for Rust and OCaml interoperability"
@@ -20,7 +20,7 @@ features = [ "without-ocamlopt" ]
 ocaml-sys = { version = "0.26", features = ["ocaml5"] }
 ocaml-boxroot-sys = { version = "0.4.0", default-features = false }
 static_assertions = "1.1.0"
-ocaml-interop-derive = { path = "derive", version = "0.12.0" }
+ocaml-interop-derive = { path = "derive", version = "0.13.0" }
 
 [features]
 default = ["boxroot"]
