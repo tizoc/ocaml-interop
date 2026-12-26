@@ -9,8 +9,8 @@ use crate::common::{
     field_processing::{
         create_ocaml_block, create_ocaml_record, create_ocaml_tuple,
         create_polymorphic_variant_block, generate_field_conversion_and_storage,
-        generate_float_record_check, generate_struct_field_conversions, get_ocaml_type,
-        make_field_var, TypeDirection,
+        generate_float_record_check, generate_struct_field_conversions, make_field_var,
+        TypeDirection,
     },
     parsing::{parse_input, EnumKind, TypeRep, TypeRepData, VariantKind},
     polytag_utils::generate_polytag_hash,
@@ -84,47 +84,47 @@ fn generate_variant_pattern(
     (pattern, field_idents)
 }
 
-/// Generate polymorphic variant payload logic for variants with fields
+/// Generate the conversion of the payload of a polymorphic variant, and its storage in
+/// the already allocated (and rooted) block of the variant
 fn generate_poly_variant_payload(
     variant_rep: &crate::common::parsing::VariantRep,
     field_idents: &[Ident],
-) -> (Vec<TokenStream>, TokenStream) {
-    let field_count = variant_rep.fields.len();
-    let mut setup_ops = Vec::new();
-
-    let ocaml_payload_value_expr = if field_count == 1 {
+    block_root_var: &Ident,
+) -> Vec<TokenStream> {
+    if let ([field_rep], [field_ident]) = (variant_rep.fields.as_slice(), field_idents) {
         // Single field case - direct conversion
-        let field_rep = &variant_rep.fields[0];
-        let field_ident = &field_idents[0];
         let ocaml_payload_var = Ident::new(&format!("ocaml_payload_{field_ident}"), field_rep.span);
 
-        let ocaml_type = get_ocaml_type(field_rep, TypeDirection::ToOCaml);
-        setup_ops.push(quote! {
-            let #ocaml_payload_var: ::ocaml_interop::OCaml<#ocaml_type> = #field_ident.to_ocaml(cr);
-        });
+        return vec![generate_field_conversion_and_storage(
+            field_rep,
+            quote! { #field_ident },
+            &ocaml_payload_var,
+            quote! { #block_root_var.get_raw() },
+            1,
+        )];
+    }
 
-        quote! { #ocaml_payload_var.raw() }
-    } else {
-        // Multiple fields case - tuple conversion
-        let tuple_root_var = Ident::new("tuple_root", variant_rep.span);
-        let tuple_block = create_ocaml_tuple(field_count);
+    // Multiple fields case - tuple conversion
+    let tuple_root_var = Ident::new("tuple_root", variant_rep.span);
+    let tuple_block = create_ocaml_tuple(variant_rep.fields.len());
 
-        setup_ops.push(quote! {
-            let #tuple_root_var: ::ocaml_interop::BoxRoot<()> = #tuple_block;
-        });
-
-        let tuple_conversions = generate_field_conversions_with_suffix(
-            &variant_rep.fields,
-            field_idents,
-            quote! { #tuple_root_var.get_raw() },
-            "for_tuple",
-        );
-
-        setup_ops.extend(tuple_conversions);
-        quote! { #tuple_root_var.get_raw() }
-    };
-
-    (setup_ops, ocaml_payload_value_expr)
+    let mut ops = vec![quote! {
+        let #tuple_root_var: ::ocaml_interop::BoxRoot<()> = #tuple_block;
+    }];
+    ops.extend(generate_field_conversions_with_suffix(
+        &variant_rep.fields,
+        field_idents,
+        quote! { #tuple_root_var.get_raw() },
+        "for_tuple",
+    ));
+    ops.push(quote! {
+        unsafe {
+            ::ocaml_interop::internal::store_field(
+                #block_root_var.get_raw(), 1usize, #tuple_root_var.get_raw()
+            );
+        }
+    });
+    ops
 }
 
 /// Generate field conversion operations for variant processing
@@ -303,18 +303,18 @@ fn generate_polymorphic_enum_arms(
                         &variant_rep.ident,
                         variant_rep.attrs.get_tag().as_ref(),
                     );
-                    let (setup_ops, ocaml_payload_value_expr) =
-                        generate_poly_variant_payload(variant_rep, &field_idents);
-                    let poly_block = create_polymorphic_variant_block(
-                        quote! { polytag },
-                        ocaml_payload_value_expr,
-                    );
+                    let block_root_var = Ident::new("block_root", variant_rep.span);
+                    let poly_block =
+                        create_polymorphic_variant_block(&block_root_var, quote! { polytag });
+                    let payload_ops =
+                        generate_poly_variant_payload(variant_rep, &field_idents, &block_root_var);
 
                     quote! {
                         #type_ident::#variant_ident #pattern => {
                             let polytag = #polytag;
-                            #(#setup_ops)*
                             #poly_block
+                            #(#payload_ops)*
+                            unsafe { ::ocaml_interop::OCaml::new(cr, #block_root_var.get_raw()) }
                         }
                     }
                 }

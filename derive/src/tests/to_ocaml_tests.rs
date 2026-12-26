@@ -401,16 +401,17 @@ fn test_to_ocaml_polymorphic_enum_with_payloads() {
                                 TAG_HASH
                             }
                         };
+                        let block_root: ::ocaml_interop::BoxRoot<()> = ::ocaml_interop::BoxRoot::new(unsafe {
+                            ::ocaml_interop::OCaml::new(cr, ::ocaml_interop::internal::caml_alloc(2usize, 0))
+                        });
+                        unsafe {
+                            ::ocaml_interop::internal::store_field(block_root.get_raw(), 0usize, polytag);
+                        }
                         let ocaml_payload_field0: ::ocaml_interop::OCaml< <f64 as ::ocaml_interop::DefaultOCamlMapping>::OCamlType> = field0.to_ocaml(cr);
                         unsafe {
-                            let block = ::ocaml_interop::internal::caml_alloc(
-                                2usize,
-                                ::ocaml_interop::internal::tag::TAG_POLYMORPHIC_VARIANT,
-                            );
-                            ::ocaml_interop::internal::store_field(block, 0, polytag);
-                            ::ocaml_interop::internal::store_field(block, 1, ocaml_payload_field0.raw());
-                            ::ocaml_interop::OCaml::new(cr, block)
+                            ::ocaml_interop::internal::store_field(block_root.get_raw(), 1usize, ocaml_payload_field0.raw());
                         }
+                        unsafe { ::ocaml_interop::OCaml::new(cr, block_root.get_raw()) }
                     }
                     PolymorphicEnum::Multiple(ref field0, ref field1) => {
                         let polytag = {
@@ -424,6 +425,13 @@ fn test_to_ocaml_polymorphic_enum_with_payloads() {
                             }
                         };
 
+                        let block_root: ::ocaml_interop::BoxRoot<()> = ::ocaml_interop::BoxRoot::new(unsafe {
+                            ::ocaml_interop::OCaml::new(cr, ::ocaml_interop::internal::caml_alloc(2usize, 0))
+                        });
+                        unsafe {
+                            ::ocaml_interop::internal::store_field(block_root.get_raw(), 0usize, polytag);
+                        }
+
                         // Create a tuple for the multiple payloads
                         let tuple_root: ::ocaml_interop::BoxRoot<()> = ::ocaml_interop::BoxRoot::new(unsafe {
                             ::ocaml_interop::internal::alloc_tuple(cr, 2usize)
@@ -436,14 +444,9 @@ fn test_to_ocaml_polymorphic_enum_with_payloads() {
                         unsafe { ::ocaml_interop::internal::store_field(tuple_root.get_raw(), 1usize, ocaml_field1_for_tuple.raw()); }
 
                         unsafe {
-                            let block = ::ocaml_interop::internal::caml_alloc(
-                                2usize,
-                                ::ocaml_interop::internal::tag::TAG_POLYMORPHIC_VARIANT,
-                            );
-                            ::ocaml_interop::internal::store_field(block, 0, polytag);
-                            ::ocaml_interop::internal::store_field(block, 1, tuple_root.get_raw());
-                            ::ocaml_interop::OCaml::new(cr, block)
+                            ::ocaml_interop::internal::store_field(block_root.get_raw(), 1usize, tuple_root.get_raw());
                         }
+                        unsafe { ::ocaml_interop::OCaml::new(cr, block_root.get_raw()) }
                     }
                 }
             }

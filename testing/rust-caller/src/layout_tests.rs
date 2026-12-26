@@ -62,6 +62,12 @@ enum FloatVariant {
 #[ocaml(as_ = "(OCamlFloat, OCamlFloat)")]
 struct FloatTuple(f64, f64);
 
+#[derive(ToOCaml, FromOCaml, Debug, PartialEq)]
+#[ocaml(polymorphic_variant)]
+enum PolymorphicPayloads {
+    One(f64),
+}
+
 ocaml! {
     fn make_float_record(x: OCamlFloat, y: OCamlFloat) -> FloatRecord;
     fn stringify_float_record(record: FloatRecord) -> String;
@@ -74,6 +80,7 @@ ocaml! {
     fn stringify_generic_float_record(record: GenericRecord<f64>) -> String;
     fn make_float_variants(unit: ()) -> OCamlList<FloatVariant>;
     fn stringify_float_variant(variant: FloatVariant) -> String;
+    fn gc_compact(unit: ());
 }
 
 #[test]
@@ -133,5 +140,21 @@ fn test_boxed_float_field_conversion() {
         let tuple = FloatTuple(1.5, 2.5).to_boxroot(cr);
         assert_eq!(tuple.to_rust::<(f64, f64)>(cr), (1.5, 2.5));
         assert_eq!(tuple.to_rust::<FloatTuple>(cr), FloatTuple(1.5, 2.5));
+    });
+}
+
+#[test]
+fn test_polymorphic_variant_payload_survives_gc() {
+    // The number of values is high enough for the allocation of the variant itself
+    // (as opposed to that of its payload) to be what triggers some of the collections.
+    with_domain_lock(|cr| {
+        let roots: Vec<BoxRoot<PolymorphicPayloads>> = (0..400_000)
+            .map(|n| PolymorphicPayloads::One(n as f64).to_boxroot(cr))
+            .collect();
+        gc_compact(cr, ());
+        for (n, root) in roots.iter().enumerate() {
+            let expected = PolymorphicPayloads::One(n as f64);
+            assert_eq!(root.to_rust::<PolymorphicPayloads>(cr), expected);
+        }
     });
 }

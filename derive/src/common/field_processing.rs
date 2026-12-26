@@ -197,19 +197,18 @@ pub fn create_ocaml_tuple(size: usize) -> TokenStream {
     }
 }
 
+/// Allocates the block for a polymorphic variant with a payload, which must be stored
+/// as the field 1 of the block afterwards.
 pub fn create_polymorphic_variant_block(
+    block_root_var: &Ident,
     polytag_expr: TokenStream,
-    payload_expr: TokenStream,
 ) -> TokenStream {
+    let block_allocation = create_ocaml_block(2, 0); // Size is 2: [hash, payload]
+
     quote! {
+        let #block_root_var: ::ocaml_interop::BoxRoot<()> = #block_allocation;
         unsafe {
-            let block = ::ocaml_interop::internal::caml_alloc(
-                2usize, // Size is 2: [hash, payload]
-                ::ocaml_interop::internal::tag::TAG_POLYMORPHIC_VARIANT,
-            );
-            ::ocaml_interop::internal::store_field(block, 0, #polytag_expr);
-            ::ocaml_interop::internal::store_field(block, 1, #payload_expr);
-            ::ocaml_interop::OCaml::new(cr, block)
+            ::ocaml_interop::internal::store_field(#block_root_var.get_raw(), 0usize, #polytag_expr);
         }
     }
 }
