@@ -217,9 +217,16 @@ impl<'a> OCaml<'a, String> {
     ///
     /// # Panics
     ///
-    /// Panics if the bytes do not form a valid utf8 string.
+    /// Panics if the bytes do not form a valid utf8 string. Use [`try_as_str`](Self::try_as_str)
+    /// to handle that case.
     pub fn as_str(&self) -> &'a str {
-        str::from_utf8(self.as_bytes()).unwrap()
+        self.try_as_str().unwrap()
+    }
+
+    /// Returns a `str` reference to the internal bytes of this value, or an error if they do not
+    /// form a valid utf8 string.
+    pub fn try_as_str(&self) -> Result<&'a str, str::Utf8Error> {
+        str::from_utf8(self.as_bytes())
     }
 
     /// Returns a `str` reference to the internal bytes of this value.
@@ -234,6 +241,14 @@ impl<'a> OCaml<'a, String> {
 
 impl<'a> OCaml<'a, OCamlBytes> {
     /// Returns an `[u8]` reference to the internal bytes of this value.
+    ///
+    /// # Data races
+    ///
+    /// OCaml `bytes` are mutable. The code of the current domain can't run while the reference is in
+    /// use, but nothing prevents another domain from changing the same `bytes` at the same time,
+    /// and that is undefined behavior in Rust. If the program has more than one domain, the OCaml
+    /// code must not share the value with the others until the function returns, or it must use
+    /// a lock. Copying the value has the same problem, because the copy also has to read it.
     pub fn as_bytes(&self) -> &'a [u8] {
         let s = self.raw;
         unsafe {
@@ -247,11 +262,24 @@ impl<'a> OCaml<'a, OCamlBytes> {
 
     /// Returns a `str` reference to the internal bytes of this value.
     ///
+    /// The contents must not change while the reference is in use, see
+    /// [`as_bytes`](Self::as_bytes).
+    ///
     /// # Panics
     ///
-    /// Panics if the bytes do not form a valid utf8 string.
+    /// Panics if the bytes do not form a valid utf8 string. Use [`try_as_str`](Self::try_as_str)
+    /// to handle that case.
     pub fn as_str(&self) -> &'a str {
-        str::from_utf8(self.as_bytes()).unwrap()
+        self.try_as_str().unwrap()
+    }
+
+    /// Returns a `str` reference to the internal bytes of this value, or an error if they do not
+    /// form a valid utf8 string.
+    ///
+    /// The contents must not change while the reference is in use, see
+    /// [`as_bytes`](Self::as_bytes).
+    pub fn try_as_str(&self) -> Result<&'a str, str::Utf8Error> {
+        str::from_utf8(self.as_bytes())
     }
 
     /// Returns a `str` reference to the internal bytes of this value.
@@ -259,6 +287,9 @@ impl<'a> OCaml<'a, OCamlBytes> {
     /// # Safety
     ///
     /// No checks are performed to ensure that the returned value is a valid utf8 string.
+    ///
+    /// The contents must not change while the reference is in use, see
+    /// [`as_bytes`](Self::as_bytes).
     pub unsafe fn as_str_unchecked(&self) -> &'a str {
         str::from_utf8_unchecked(self.as_bytes())
     }
@@ -521,6 +552,15 @@ impl<A: bigarray::BigarrayElt> OCaml<'_, bigarray::Array1<A>> {
     }
 
     /// Get underlying data as Rust slice
+    ///
+    /// # Data races
+    ///
+    /// Bigarrays are mutable, and they can share their data with others (`Bigarray.Array1.sub`) or
+    /// with a file (`Unix.map_file`). The code of the current domain can't run while the slice is in
+    /// use, but nothing prevents another domain, or a C library that releases the domain lock, from
+    /// changing the data at the same time, and that is undefined behavior in Rust. If it is possible
+    /// in your program, the OCaml code must not share the bigarray with the others until the function
+    /// returns, or it must use a lock.
     ///
     /// # Panics
     ///

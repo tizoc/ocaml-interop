@@ -98,6 +98,18 @@ unsafe impl ToOCaml<OCamlInt> for i64 {
     }
 }
 
+/// OCaml integers have one bit less, so there are values that they can't represent.
+/// Use [`OCaml::of_i64`] to get an error for them instead of a panic.
+///
+/// # Panics
+///
+/// The conversion panics if the value doesn't fit in an OCaml integer.
+unsafe impl ToOCaml<OCamlInt> for isize {
+    fn to_ocaml<'a>(&self, cr: &'a mut OCamlRuntime) -> OCaml<'a, OCamlInt> {
+        (*self as i64).to_ocaml(cr)
+    }
+}
+
 unsafe impl ToOCaml<OCamlInt> for i32 {
     fn to_ocaml<'a>(&self, cr: &'a mut OCamlRuntime) -> OCaml<'a, OCamlInt> {
         (*self as i64).to_ocaml(cr)
@@ -240,7 +252,7 @@ where
     }
 }
 
-unsafe impl<A, OCamlA: 'static> ToOCaml<OCamlList<OCamlA>> for Vec<A>
+unsafe impl<A, OCamlA: 'static> ToOCaml<OCamlList<OCamlA>> for &[A]
 where
     A: ToOCaml<OCamlA>,
 {
@@ -255,7 +267,16 @@ where
     }
 }
 
-unsafe impl<A, OCamlA: 'static> ToOCaml<OCamlUniformArray<OCamlA>> for Vec<A>
+unsafe impl<A, OCamlA: 'static> ToOCaml<OCamlList<OCamlA>> for Vec<A>
+where
+    A: ToOCaml<OCamlA>,
+{
+    fn to_ocaml<'a>(&self, cr: &'a mut OCamlRuntime) -> OCaml<'a, OCamlList<OCamlA>> {
+        self.as_slice().to_ocaml(cr)
+    }
+}
+
+unsafe impl<A, OCamlA: 'static> ToOCaml<OCamlUniformArray<OCamlA>> for &[A]
 where
     A: ToOCaml<OCamlA>,
 {
@@ -271,7 +292,16 @@ where
     }
 }
 
-unsafe impl ToOCaml<OCamlFloatArray> for Vec<f64> {
+unsafe impl<A, OCamlA: 'static> ToOCaml<OCamlUniformArray<OCamlA>> for Vec<A>
+where
+    A: ToOCaml<OCamlA>,
+{
+    fn to_ocaml<'a>(&self, cr: &'a mut OCamlRuntime) -> OCaml<'a, OCamlUniformArray<OCamlA>> {
+        self.as_slice().to_ocaml(cr)
+    }
+}
+
+unsafe impl ToOCaml<OCamlFloatArray> for &[f64] {
     fn to_ocaml<'a>(&self, cr: &'a mut OCamlRuntime) -> OCaml<'a, OCamlFloatArray> {
         let result = unsafe { OCaml::new(cr, caml_alloc_float_array(self.len())) };
 
@@ -280,6 +310,12 @@ unsafe impl ToOCaml<OCamlFloatArray> for Vec<f64> {
         }
 
         result
+    }
+}
+
+unsafe impl ToOCaml<OCamlFloatArray> for Vec<f64> {
+    fn to_ocaml<'a>(&self, cr: &'a mut OCamlRuntime) -> OCaml<'a, OCamlFloatArray> {
+        self.as_slice().to_ocaml(cr)
     }
 }
 
@@ -376,6 +412,13 @@ tuple_to_ocaml!(
 unsafe impl<A: BigarrayElt> ToOCaml<Array1<A>> for &[A] {
     fn to_ocaml<'a>(&self, cr: &'a mut OCamlRuntime) -> OCaml<'a, Array1<A>> {
         alloc_bigarray1(cr, self)
+    }
+}
+
+// This copies
+unsafe impl<A: BigarrayElt> ToOCaml<Array1<A>> for Vec<A> {
+    fn to_ocaml<'a>(&self, cr: &'a mut OCamlRuntime) -> OCaml<'a, Array1<A>> {
+        self.as_slice().to_ocaml(cr)
     }
 }
 

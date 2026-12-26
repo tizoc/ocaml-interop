@@ -22,6 +22,8 @@ pub fn rust_at_exit(cr: &mut OCamlRuntime, num: BoxRoot<OCamlInt>) {
 }
 
 #[cfg(test)]
+mod conversion_tests;
+#[cfg(test)]
 mod layout_tests;
 #[cfg(test)]
 mod runtime_tests;

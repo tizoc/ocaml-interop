@@ -3,7 +3,7 @@
 //! Defines the `DefaultOCamlMapping` trait and implementations for default
 //! Rust-to-OCaml type mappings used by derive macros.
 
-use crate::{OCamlBytes, OCamlFloat, OCamlInt32, OCamlInt64, OCamlList};
+use crate::{OCamlBytes, OCamlFloat, OCamlInt, OCamlInt32, OCamlInt64, OCamlList};
 
 /// A trait to specify the default OCaml type for a given Rust type.
 ///
@@ -72,6 +72,7 @@ define_bidirectional_mapping! {
     f64 => OCamlFloat,
     i64 => OCamlInt64,
     i32 => OCamlInt32,
+    isize => OCamlInt,
     String => String, // OCaml `string` is represented as Rust `String`
     bool => bool,     // OCaml `bool` is represented as Rust `bool`
     () => (),
@@ -80,6 +81,10 @@ define_bidirectional_mapping! {
 
 impl<T: DefaultOCamlMapping> DefaultOCamlMapping for &T {
     type OCamlType = <T as DefaultOCamlMapping>::OCamlType;
+}
+
+impl DefaultOCamlMapping for &str {
+    type OCamlType = String;
 }
 
 macro_rules! impl_bidirectional_mapping_for_tuple {
@@ -139,6 +144,10 @@ impl<T: DefaultOCamlMapping, E: DefaultOCamlMapping> DefaultOCamlMapping for Res
 // Note: Vec<u8> will map to OCamlList<OCamlInt> via this generic impl.
 // If OCamlBytes is desired for Vec<u8>, #[ocaml(as_ = "OCamlBytes")] should be used.
 impl<T: DefaultOCamlMapping> DefaultOCamlMapping for Vec<T> {
+    type OCamlType = OCamlList<T::OCamlType>;
+}
+
+impl<T: DefaultOCamlMapping> DefaultOCamlMapping for &[T] {
     type OCamlType = OCamlList<T::OCamlType>;
 }
 

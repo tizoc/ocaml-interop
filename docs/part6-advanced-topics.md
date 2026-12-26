@@ -342,7 +342,7 @@ use ocaml_interop::{bigarray::Array1, OCaml, OCamlRuntime, ToOCaml};
 #[ocaml_interop::export]
 pub fn scale_floats(cr: &mut OCamlRuntime, arr: OCaml<Array1<f64>>, factor: f64) -> OCaml<Array1<f64>> {
     let scaled: Vec<f64> = arr.as_slice().iter().map(|x| x * factor).collect();
-    scaled.as_slice().to_ocaml(cr)
+    scaled.to_ocaml(cr)
 }
 ```
 
@@ -351,6 +351,11 @@ pub fn scale_floats(cr: &mut OCamlRuntime, arr: OCaml<Array1<f64>>, factor: f64)
 -   `as_slice()` returns `&[]` for empty bigarrays (even if their underlying data pointer is null)
     and panics if the data pointer is not aligned for `T` (which can occur with `Unix.map_file` at
     an unaligned offset).
+-   The data is not copied, so nothing must change it while Rust uses the slice. OCaml code of the
+    same domain can't run in the meantime, but another domain that has the same bigarray (or one
+    that shares its data) can, and then the behavior of the program is undefined. If the program has
+    more than one domain, don't share the bigarray while the function runs, or protect it with a
+    lock. The same is true for [`as_bytes`](OCaml::as_bytes) with an OCaml `bytes` value.
 
 ### 6.10 Threading and OCaml 5 Domains
 

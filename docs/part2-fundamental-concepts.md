@@ -48,16 +48,20 @@ and OCaml types.
     -   Example: `let rust_int: i64 = ocaml_int_value.to_rust();`
 
 **Common Type Mappings:**
--   OCaml `int` is represented as [`OCamlInt`] (63-bit signed integer). Rust `i64` converts to/from
-    [`OCamlInt`] (panicking if the value doesn't fit in 63 bits; use [`OCaml::of_i64`] to handle
-    out-of-range values).
+-   OCaml `int` is represented as [`OCamlInt`] (63-bit signed integer, default mapping for Rust
+    `isize`). Rust `isize`, `i64` and `i32` convert to/from [`OCamlInt`], panicking if the value
+    doesn't fit in the other type. Use [`OCaml::of_i64`] and [`OCaml::to_i64`] to handle
+    out-of-range values.
 -   OCaml `int64` is represented as [`OCamlInt64`], which is the [`DefaultOCamlMapping`] for Rust
     `i64` in derived structs and enums. Use `#[ocaml(as_ = "OCamlInt")]` on an `i64` field when the
     OCaml field has type `int`.
 -   OCaml `int32` is represented as [`OCamlInt32`] (default mapping for Rust `i32`).
 -   OCaml `float` is represented as [`OCamlFloat`] (default mapping for Rust `f64`).
--   OCaml `string` uses Rust `String` (converts to/from `String` and `&str`).
+-   OCaml `string` uses Rust `String` (converts to/from `String`, and from `&str`).
+-   OCaml strings can have any contents. Those that are not UTF-8 are replaced in the conversion to
+    `String`. Use [`try_as_str`](OCaml::try_as_str) to detect them.
 -   OCaml `bytes` is represented as [`OCamlBytes`] (converts to/from `Box<[u8]>`, `Vec<u8>`, `&[u8]`).
--   OCaml `list` and arrays use [`OCamlList<T>`](OCamlList) (default mapping for `Vec<T>`),
-    [`OCamlUniformArray<T>`](OCamlUniformArray), and [`OCamlFloatArray`].
+-   OCaml `list` and arrays use [`OCamlList<T>`](OCamlList) (default mapping for `Vec<T>`
+    and `&[T]`), [`OCamlUniformArray<T>`](OCamlUniformArray), and [`OCamlFloatArray`]. All of them
+    convert to/from `Vec<T>`, and from `&[T]`.
 -   OCaml `option` uses `Option<T>`, and OCaml `result` uses `Result<T, E>`.

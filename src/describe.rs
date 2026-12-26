@@ -385,6 +385,8 @@ describe_as_default_mapping! {
     {} i64,
     {} i32,
     {} Box<[u8]>,
+    {} &str,
+    {T: crate::DefaultOCamlMapping<OCamlType: OCamlDescriber>} &[T],
     {T: crate::DefaultOCamlMapping<OCamlType: OCamlDescriber>} Vec<T>,
     {T: crate::DefaultOCamlMapping<OCamlType: OCamlDescriber>} Box<T>,
     {T: crate::DefaultOCamlMapping<OCamlType: OCamlDescriber>} &T,

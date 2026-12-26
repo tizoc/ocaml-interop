@@ -34,6 +34,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Flexible function parameters**: OCaml functions can now accept both `OCamlRef` arguments and convertible Rust values.
 - Tuples of 10 elements can be converted from OCaml. Before, they could only be converted to OCaml.
 - `DuneBuilder::with_lock_timeout` sets how long to wait while another Dune process uses the same build directory.
+- `isize` can be converted to and from `OCamlInt`, that is its default OCaml type in the derive macros.
+- Slices can be converted into `OCamlList`, `OCamlUniformArray` and `OCamlFloatArray`, and a `Vec` into a bigarray. Before,
+  a `Vec` was necessary for the first ones, and a slice for the last one.
+- `&str` and `&[T]` have a default OCaml type in the derive macros.
+- `OCaml::try_as_str` returns an error for the strings that are not valid UTF-8, instead of panicking like `as_str`.
 
 ### Changed
 
