@@ -13,6 +13,7 @@ mod to_ocaml;
 
 #[cfg(test)]
 mod tests {
+    mod common_tests;
     mod export_tests;
     mod from_ocaml_tests;
     mod ocaml_describer_tests;
