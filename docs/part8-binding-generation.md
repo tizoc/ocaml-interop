@@ -7,7 +7,7 @@ have the layout that the conversions use.
 
 ### 8.1 Overview
 
-1.  Derive `OCamlDescriber` for the types, together with the conversions.
+1.  Derive `OCamlDescriber` for the types, together with the conversions. `OCamlType` derives everything.
 2.  Export the functions with `#[ocaml_interop::export]`, as usual.
 3.  Write a small program that chooses what to declare, and in which modules.
 4.  Run it in the build, and use its output as an OCaml module.
@@ -15,18 +15,16 @@ have the layout that the conversions use.
 ### 8.2 Describe the Types
 
 ```rust
-use ocaml_interop::{
-    DefaultOCamlMapping, FromOCaml, OCaml, OCamlDescriber, OCamlInt, OCamlRuntime, ToOCaml,
-};
+use ocaml_interop::{OCaml, OCamlInt, OCamlRuntime, OCamlType, ToOCaml};
 
-#[derive(FromOCaml, ToOCaml, DefaultOCamlMapping, OCamlDescriber)]
+#[derive(OCamlType)]
 pub struct Person {
     name: String,
     #[ocaml(as_ = "OCamlInt")]
     age: i64,
 }
 
-#[derive(FromOCaml, ToOCaml, DefaultOCamlMapping, OCamlDescriber)]
+#[derive(OCamlType)]
 pub struct Team {
     name: String,
     members: Vec<Person>,
@@ -40,6 +38,9 @@ pub fn add_member(cr: &mut OCamlRuntime, team: OCaml<Team>, person: OCaml<Person
 }
 ```
 
+-   `#[derive(OCamlType)]` is the same as
+    `#[derive(ToOCaml, FromOCaml, DefaultOCamlMapping, OCamlDescriber)]`. If the type can't have all
+    of them, for example because it is only converted in one direction, derive the others.
 -   `#[derive(OCamlDescriber)]` describes the OCaml type, and uses the same attributes as
     `#[derive(ToOCaml)]` and `#[derive(FromOCaml)]`.
 -   `#[derive(DefaultOCamlMapping)]` is for the types that are used in the fields of others. Without it,
@@ -294,6 +295,21 @@ And where the bindings are used:
 ```lisp
 (rule
  (copy rust/generated_bindings.ml generated_bindings.ml))
+```
+
+The `.mli` file is optional. `Module::render_interface` generates it, with the same contents as the
+`.ml` one, for the projects that need an interface for each module. The generator can choose what to
+print from its arguments:
+
+```rust,ignore
+let is_interface = std::env::args().any(|arg| arg == "--interface");
+print!("{}", if is_interface { root.render_interface()? } else { root.render()? });
+```
+
+Then add `generated_bindings.mli` to the `targets`, another action, and another `copy` rule:
+
+```lisp
+(with-stdout-to generated_bindings.mli (run target/debug/generate_bindings --interface))
 ```
 
 Don't use a separate rule with its own call to `cargo` for the generator: Dune runs the rules in

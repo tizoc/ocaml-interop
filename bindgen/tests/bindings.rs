@@ -38,6 +38,70 @@ fn assert_error(error: &str, parts: &[&str]) {
     }
 }
 
+mod interface {
+    use super::*;
+    use ocaml_interop::OCamlType;
+
+    #[derive(OCamlType)]
+    struct Leaf {
+        value: f64,
+        branch: Option<Box<Branch>>,
+    }
+
+    #[derive(OCamlType)]
+    struct Branch {
+        value: f64,
+        leaves: Vec<Leaf>,
+    }
+
+    #[ocaml_interop::export]
+    pub fn count_leaves(_cr: &mut OCamlRuntime, branch: OCaml<Branch>, weight: f64) -> f64 {
+        let branch: Branch = branch.to_rust();
+        branch.leaves.len() as f64 * weight
+    }
+
+    #[test]
+    fn test_interface() {
+        let mut root = Module::new();
+        root.module("Types", |types| {
+            types.module("Tree", |tree| {
+                tree.ty::<Leaf>().ty::<Branch>();
+            });
+        });
+        root.external(signature!(count_leaves));
+
+        let interface = root.render_interface().unwrap();
+        assert_eq!(
+            interface,
+            r#"module Types : sig
+  module Tree : sig
+    [@@@ocaml.warning "-30"]
+    type leaf = {
+      value : float;
+      branch : branch option;
+    }
+    and branch = {
+      value : float;
+      leaves : leaf list;
+    }
+  end
+end
+external count_leaves : Types.Tree.branch -> (float [@unboxed]) -> (float [@unboxed]) = "__ocaml_interop_count_leaves_byte" "count_leaves"
+"#
+        );
+        let implementation = root.render().unwrap();
+        assert_eq!(interface.replace(" : sig\n", " = struct\n"), implementation);
+    }
+
+    #[test]
+    fn test_errors_are_the_same_in_an_interface() {
+        let mut root = Module::new();
+        root.module("not_a_module", |_| ());
+        assert_eq!(root.render_interface(), root.render());
+        assert!(root.render_interface().is_err());
+    }
+}
+
 mod shapes {
     use super::*;
 

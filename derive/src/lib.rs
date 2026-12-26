@@ -2,6 +2,8 @@
 
 extern crate proc_macro;
 use proc_macro::TokenStream;
+use proc_macro2::TokenStream as TokenStream2;
+use quote::quote;
 use syn::ItemFn;
 
 mod common;
@@ -126,6 +128,29 @@ pub fn from_ocaml_derive(input: TokenStream) -> TokenStream {
     from_ocaml::codegen::expand_from_ocaml(input_pm2)
         .unwrap_or_else(|err| err.to_compile_error())
         .into() // Convert proc_macro2::TokenStream back to proc_macro::TokenStream
+}
+
+/// Derives everything that is needed to use a Rust type from OCaml: [`ToOCaml`](macro@ToOCaml),
+/// [`FromOCaml`](macro@FromOCaml), [`DefaultOCamlMapping`](macro@DefaultOCamlMapping) and
+/// [`OCamlDescriber`](macro@OCamlDescriber).
+///
+/// It accepts the same attributes, and has the same requirements as all of them together. Derive the
+/// ones that are necessary instead if the type can't have the others, for example because it is only
+/// converted in one direction.
+#[proc_macro_derive(OCamlType, attributes(ocaml))]
+pub fn ocaml_type_derive(input: TokenStream) -> TokenStream {
+    expand_ocaml_type(input.into())
+        .unwrap_or_else(|err| err.to_compile_error())
+        .into()
+}
+
+fn expand_ocaml_type(input: TokenStream2) -> common::Result<TokenStream2> {
+    // Only the first error, because the others could be the same one
+    let to_ocaml = to_ocaml::codegen::expand_to_ocaml(input.clone())?;
+    let from_ocaml = from_ocaml::codegen::expand_from_ocaml(input.clone())?;
+    let mapping = ocaml_describer::codegen::expand_default_ocaml_mapping(input.clone())?;
+    let describer = ocaml_describer::codegen::expand_ocaml_describer(input)?;
+    Ok(quote! { #to_ocaml #from_ocaml #mapping #describer })
 }
 
 #[cfg(test)]

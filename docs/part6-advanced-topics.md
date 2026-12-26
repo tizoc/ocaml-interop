@@ -112,6 +112,8 @@ field-by-field mapping.
         (e.g., `#[ocaml(as_ = "OCamlPair<T>")]`).
     *   To use the struct in the fields of others without an `as_` attribute in each one of them, derive
         [`DefaultOCamlMapping`](derive@DefaultOCamlMapping) too.
+    *   `#[derive(OCamlType)]` derives both conversions, `DefaultOCamlMapping`, and
+        [`OCamlDescriber`](derive@OCamlDescriber), that is for [Part 8](crate::user_guides::part8_binding_generation).
 *   **Newtypes:** `#[ocaml(transparent)]` in a tuple struct with a single field makes it use the same
     representation as the field (e.g., `struct Meters(f64)` for `type meters = float`), instead of a
     variant with one constructor. Derive [`DefaultOCamlMapping`](derive@DefaultOCamlMapping) too, because

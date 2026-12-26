@@ -1,17 +1,15 @@
 // SPDX-License-Identifier: MIT
 
-use ocaml_interop::{
-    DefaultOCamlMapping, FromOCaml, OCaml, OCamlDescriber, OCamlInt, OCamlRuntime, ToOCaml,
-};
+use ocaml_interop::{OCaml, OCamlInt, OCamlRuntime, OCamlType, ToOCaml};
 
-#[derive(Clone, Debug, FromOCaml, ToOCaml, DefaultOCamlMapping, OCamlDescriber)]
+#[derive(Clone, Debug, OCamlType)]
 pub struct Person {
     name: String,
     #[ocaml(as_ = "OCamlInt")]
     age: i64,
 }
 
-#[derive(Debug, FromOCaml, ToOCaml, DefaultOCamlMapping, OCamlDescriber)]
+#[derive(Debug, OCamlType)]
 pub struct Team {
     name: String,
     members: Vec<Person>,

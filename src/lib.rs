@@ -107,7 +107,8 @@
 //!
 //! Structs and enums can derive [`ToOCaml`](derive@ToOCaml), [`FromOCaml`](derive@FromOCaml),
 //! [`DefaultOCamlMapping`](derive@DefaultOCamlMapping), and [`OCamlDescriber`](derive@OCamlDescriber)
-//! for OCaml records, variants, and polymorphic variants. The companion `ocaml-interop-bindgen`
+//! for OCaml records, variants, and polymorphic variants. [`OCamlType`](derive@OCamlType) derives all of
+//! them. The companion `ocaml-interop-bindgen`
 //! crate can then generate matching OCaml type and `external` declarations directly from the Rust
 //! definitions.
 //!
@@ -262,7 +263,9 @@ pub use crate::value::{OCaml, OCamlParam};
 /// [`BoxRoot<T>`]: BoxRoot
 /// [`&mut OCamlRuntime`]: OCamlRuntime
 /// [`&OCamlRuntime`]: OCamlRuntime
-pub use ocaml_interop_derive::{export, DefaultOCamlMapping, FromOCaml, OCamlDescriber, ToOCaml};
+pub use ocaml_interop_derive::{
+    export, DefaultOCamlMapping, FromOCaml, OCamlDescriber, OCamlType, ToOCaml,
+};
 
 #[doc(hidden)]
 pub mod internal {

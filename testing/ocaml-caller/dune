@@ -29,6 +29,9 @@
  (copy rust/round_trip_bindings.ml round_trip_bindings.ml))
 
 (rule
+ (copy rust/round_trip_bindings.mli round_trip_bindings.mli))
+
+(rule
  (alias runtest)
  (action
   (run ./ocaml_rust_caller.exe)))

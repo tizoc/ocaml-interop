@@ -8,7 +8,7 @@ use std::{borrow::Borrow, collections::BTreeMap};
 use ocaml_interop::{
     bigarray::Array1, BoxRoot, DefaultOCamlMapping, DynBox, FromOCaml, OCaml, OCamlBytes,
     OCamlDescriber, OCamlFloat, OCamlFloatArray, OCamlInt, OCamlInt32, OCamlInt64, OCamlList,
-    OCamlRuntime, OCamlUniformArray, ToOCaml,
+    OCamlRuntime, OCamlType, OCamlUniformArray, ToOCaml,
 };
 use ocaml_interop_bindgen::{signature, Module};
 
@@ -32,7 +32,7 @@ macro_rules! round_trip {
 
 // Records
 
-#[derive(Debug, FromOCaml, ToOCaml, DefaultOCamlMapping, OCamlDescriber)]
+#[derive(Debug, OCamlType)]
 pub struct Mixed {
     text: String,
     #[ocaml(as_ = "OCamlInt")]
@@ -49,7 +49,7 @@ pub struct Floats {
     y: f64,
 }
 
-#[derive(Debug, FromOCaml, ToOCaml, DefaultOCamlMapping, OCamlDescriber)]
+#[derive(Debug, OCamlType)]
 pub struct OneFloat {
     only: f64,
 }
@@ -59,7 +59,7 @@ pub struct OneString {
     only_text: String,
 }
 
-#[derive(Debug, FromOCaml, ToOCaml, DefaultOCamlMapping, OCamlDescriber)]
+#[derive(Debug, OCamlType)]
 #[ocaml(transparent)]
 pub struct Meters(f64);
 
@@ -79,13 +79,13 @@ struct OneStringRef<'a> {
 
 // Tuple structs
 
-#[derive(Debug, FromOCaml, ToOCaml, DefaultOCamlMapping, OCamlDescriber)]
+#[derive(Debug, OCamlType)]
 pub struct Newtype(#[ocaml(as_ = "OCamlInt")] i64);
 
 #[derive(Debug, FromOCaml, ToOCaml, DefaultOCamlMapping, OCamlDescriber)]
 pub struct FloatNewtype(f64);
 
-#[derive(Debug, FromOCaml, ToOCaml, DefaultOCamlMapping, OCamlDescriber)]
+#[derive(Debug, OCamlType)]
 pub struct Pair(f64, f64);
 
 #[derive(Debug, FromOCaml, ToOCaml, DefaultOCamlMapping, OCamlDescriber)]
@@ -94,7 +94,7 @@ pub struct Names(Vec<String>);
 
 // Variants
 
-#[derive(Debug, FromOCaml, ToOCaml, DefaultOCamlMapping, OCamlDescriber)]
+#[derive(Debug, OCamlType)]
 pub enum Constant {
     First,
     #[ocaml(name = "Second_one")]
@@ -112,7 +112,7 @@ pub enum Shape {
     SingleField { field: f64 },
 }
 
-#[derive(Debug, FromOCaml, ToOCaml, DefaultOCamlMapping, OCamlDescriber)]
+#[derive(Debug, OCamlType)]
 pub enum SingleConstructor {
     Only(String),
 }
@@ -134,7 +134,7 @@ pub enum Tags {
     Floats(Floats),
 }
 
-#[derive(Debug, FromOCaml, ToOCaml, DefaultOCamlMapping, OCamlDescriber)]
+#[derive(Debug, OCamlType)]
 #[ocaml(polymorphic_variant)]
 pub enum ConstantTags {
     Left,
@@ -153,7 +153,7 @@ where
     value: B,
 }
 
-#[derive(Debug, FromOCaml, ToOCaml, DefaultOCamlMapping, OCamlDescriber)]
+#[derive(Debug, OCamlType)]
 pub struct Tree {
     label: String,
     children: Vec<Tree>,

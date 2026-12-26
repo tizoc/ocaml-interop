@@ -153,3 +153,34 @@ fn test_ocaml_describer_rejects_names_that_are_not_constructors() {
     };
     assert!(expand_ocaml_describer(input).is_ok());
 }
+
+#[test]
+fn test_ocaml_type_derives_everything() {
+    let input = quote! {
+        #[ocaml(as_ = "OCamlPerson")]
+        struct Person {
+            name: String,
+        }
+    };
+    let expected = [
+        to_ocaml::codegen::expand_to_ocaml(input.clone()).unwrap(),
+        from_ocaml::codegen::expand_from_ocaml(input.clone()).unwrap(),
+        expand_default_ocaml_mapping(input.clone()).unwrap(),
+        expand_ocaml_describer(input.clone()).unwrap(),
+    ];
+    assert_eq!(
+        crate::expand_ocaml_type(input).unwrap().to_string(),
+        quote! { #(#expected)* }.to_string()
+    );
+
+    let invalid = quote! {
+        #[ocaml(transparent)]
+        struct Wrapper {
+            value: i32,
+        }
+    };
+    assert_error(
+        crate::expand_ocaml_type(invalid),
+        "single-field tuple structs only",
+    );
+}

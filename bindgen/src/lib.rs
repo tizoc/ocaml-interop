@@ -4,12 +4,10 @@
 //! [`ocaml-interop`](ocaml_interop).
 //!
 //! ```rust
-//! use ocaml_interop::{
-//!     DefaultOCamlMapping, FromOCaml, OCaml, OCamlDescriber, OCamlList, OCamlRuntime, ToOCaml,
-//! };
+//! use ocaml_interop::{OCaml, OCamlList, OCamlRuntime, OCamlType, ToOCaml};
 //! use ocaml_interop_bindgen::{signature, Module};
 //!
-//! #[derive(ToOCaml, FromOCaml, DefaultOCamlMapping, OCamlDescriber)]
+//! #[derive(OCamlType)]
 //! struct Person {
 //!     name: String,
 //!     friends: Vec<Person>,
@@ -54,6 +52,8 @@ use ocaml_interop::{
     describe::{Signature, TypeExpr},
     OCamlDescriber,
 };
+
+use render::FileKind;
 
 pub use ocaml_interop::describe::signature;
 
@@ -151,7 +151,15 @@ impl Module {
     /// It is an error if the code would not be valid, or if it would not match the values that the
     /// Rust functions use.
     pub fn render(&self) -> Result<String, Error> {
-        render::render(&layout::Layout::new(self)?)
+        render::render(&layout::Layout::new(self)?, FileKind::Implementation)
+    }
+
+    /// Generates the interface (`.mli`) for the code that [`Module::render`] generates.
+    ///
+    /// Everything is public in it, and the functions are still `external` ones, so that OCaml calls
+    /// them directly.
+    pub fn render_interface(&self) -> Result<String, Error> {
+        render::render(&layout::Layout::new(self)?, FileKind::Interface)
     }
 }
 
