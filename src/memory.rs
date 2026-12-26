@@ -11,6 +11,8 @@ use crate::{
     value::OCaml,
 };
 use core::{any::Any, cell::UnsafeCell, marker::PhantomData, mem, pin::Pin, ptr};
+// `caml_alloc` (and `caml_alloc_tuple`, which uses it) sets all the fields to unit, so the
+// garbage collector can scan the block before the fields have their values.
 pub use ocaml_sys::{caml_alloc, store_field};
 use ocaml_sys::{
     caml_alloc_string, caml_alloc_tuple, caml_copy_double, caml_copy_int32, caml_copy_int64,

@@ -416,3 +416,111 @@ mod generic_targets {
         });
     }
 }
+
+// Blocks are allocated before their fields are converted, so the garbage collector can find
+// them when some of the fields are not set yet.
+mod collections_between_fields {
+    use super::*;
+    use ocaml_interop::{OCamlRuntime, OCamlUniformArray};
+
+    /// A string whose conversion fills the minor heap with bytes that are not valid values,
+    /// and then runs the garbage collector.
+    #[derive(Debug, PartialEq)]
+    struct Collecting(&'static str);
+
+    unsafe impl ToOCaml<String> for Collecting {
+        fn to_ocaml<'a>(&self, cr: &'a mut OCamlRuntime) -> OCaml<'a, String> {
+            for _ in 0..40_000 {
+                let _: OCaml<String> = "AAAAAAAABBBBBBBBCCCCCCCCDDDDDDDDEEEEEEEE".to_ocaml(cr);
+            }
+            gc_compact(cr, ());
+            self.0.to_ocaml(cr)
+        }
+    }
+
+    impl DefaultOCamlMapping for Collecting {
+        type OCamlType = String;
+    }
+
+    #[derive(ToOCaml)]
+    #[ocaml(as_ = "OCamlRecord")]
+    struct Record {
+        a: Collecting,
+        b: Collecting,
+        c: Collecting,
+    }
+
+    #[derive(FromOCaml, Debug, PartialEq)]
+    struct OCamlRecord {
+        a: String,
+        b: String,
+        c: String,
+    }
+
+    #[derive(ToOCaml)]
+    #[ocaml(as_ = "OCamlVariant")]
+    enum Variant {
+        Abc(Collecting, Collecting, Collecting),
+    }
+
+    #[derive(FromOCaml, Debug, PartialEq)]
+    enum OCamlVariant {
+        Abc(String, String, String),
+    }
+
+    #[derive(ToOCaml)]
+    #[ocaml(as_ = "OCamlPolymorphicVariant", polymorphic_variant)]
+    enum PolymorphicVariant {
+        A(Collecting),
+        Abc(Collecting, Collecting, Collecting),
+    }
+
+    #[derive(FromOCaml, Debug, PartialEq)]
+    #[ocaml(polymorphic_variant)]
+    enum OCamlPolymorphicVariant {
+        A(String),
+        Abc(String, String, String),
+    }
+
+    #[test]
+    fn test_collections_between_fields() {
+        let (a, b, c) = ("a".to_owned(), "b".to_owned(), "c".to_owned());
+        let collecting = || (Collecting("a"), Collecting("b"), Collecting("c"));
+
+        with_domain_lock(|cr| {
+            let root: BoxRoot<(String, String, String)> = collecting().to_boxroot(cr);
+            let expected = (a.clone(), b.clone(), c.clone());
+            assert_eq!(root.to_rust::<(String, String, String)>(cr), expected);
+
+            let (x, y, z) = collecting();
+            let root: BoxRoot<OCamlUniformArray<String>> = vec![x, y, z].to_boxroot(cr);
+            let expected = vec![a.clone(), b.clone(), c.clone()];
+            assert_eq!(root.to_rust::<Vec<String>>(cr), expected);
+
+            let (x, y, z) = collecting();
+            let root: BoxRoot<OCamlRecord> = Record { a: x, b: y, c: z }.to_boxroot(cr);
+            let expected = OCamlRecord {
+                a: a.clone(),
+                b: b.clone(),
+                c: c.clone(),
+            };
+            assert_eq!(root.to_rust::<OCamlRecord>(cr), expected);
+
+            let (x, y, z) = collecting();
+            let root: BoxRoot<OCamlVariant> = Variant::Abc(x, y, z).to_boxroot(cr);
+            let expected = OCamlVariant::Abc(a.clone(), b.clone(), c.clone());
+            assert_eq!(root.to_rust::<OCamlVariant>(cr), expected);
+
+            let (x, y, z) = collecting();
+            let root: BoxRoot<OCamlPolymorphicVariant> =
+                PolymorphicVariant::Abc(x, y, z).to_boxroot(cr);
+            let expected = OCamlPolymorphicVariant::Abc(a.clone(), b, c);
+            assert_eq!(root.to_rust::<OCamlPolymorphicVariant>(cr), expected);
+
+            let root: BoxRoot<OCamlPolymorphicVariant> =
+                PolymorphicVariant::A(Collecting("a")).to_boxroot(cr);
+            let expected = OCamlPolymorphicVariant::A(a);
+            assert_eq!(root.to_rust::<OCamlPolymorphicVariant>(cr), expected);
+        });
+    }
+}
