@@ -9,6 +9,9 @@ repository = "https://github.com/tizoc/ocaml-interop"
 keywords = ["ocaml", "rust", "ffi", "interop", "debug"]
 edition = "2021"
 
+[package.metadata.docs.rs]
+features = ["without-ocamlopt"]
+
 [dependencies]
 ocaml-sys = { version = "0.26", features = ["ocaml5"] }
 
@@ -27,3 +30,4 @@ required-features = ["inspect-runtime-example"]
 [features]
 default = []
 inspect-runtime-example = []
+without-ocamlopt = ["ocaml-sys/without-ocamlopt"]

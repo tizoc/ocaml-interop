@@ -9,5 +9,11 @@ repository = "https://github.com/tizoc/ocaml-interop"
 keywords = ["ocaml", "rust", "ffi", "interop", "bindings"]
 edition = "2021"
 
+[package.metadata.docs.rs]
+features = ["without-ocamlopt"]
+
 [dependencies]
 ocaml-interop = { path = "..", version = "0.12.0", default-features = false }
+
+[features]
+without-ocamlopt = ["ocaml-interop/without-ocamlopt"]

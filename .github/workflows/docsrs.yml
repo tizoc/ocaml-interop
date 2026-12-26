@@ -25,7 +25,17 @@ jobs:
         env:
           DOCS_RS: "1"
         run: |
-          cargo +nightly rustdoc --lib \
+          cargo +nightly rustdoc -p ocaml-interop --lib \
             -Zrustdoc-map \
             --no-default-features \
             --features "without-ocamlopt"
+          cargo +nightly rustdoc -p ocaml-interop-bindgen --lib \
+            -Zrustdoc-map \
+            --features "without-ocamlopt"
+          cargo +nightly rustdoc -p ocaml-interop-inspect --lib \
+            -Zrustdoc-map \
+            --features "without-ocamlopt"
+          cargo +nightly rustdoc -p ocaml-interop-derive --lib \
+            -Zrustdoc-map
+          cargo +nightly rustdoc -p ocaml-interop-dune-builder --lib \
+            -Zrustdoc-map
