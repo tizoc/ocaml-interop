@@ -148,6 +148,11 @@ let map_floats path pos len =
   Unix.close fd;
   Bigarray.array1_of_genarray array
 
+let describe_4 a b c d = Printf.sprintf "%d %s %.1f %b" a b c d
+
+let describe_10 a b c d e f g h i j =
+  Printf.sprintf "%s %d %d %d %d %d %d %d %d %s" a b c d e f g h i j
+
 let register_late_function () =
   Callback.register "late_function" (fun n -> n + 1)
 
@@ -158,6 +163,8 @@ let () = at_exit (fun () -> rust_at_exit 42)
 let () =
   Callback.register "register_late_function" register_late_function;
   Callback.register "map_floats" map_floats;
+  Callback.register "describe_4" describe_4;
+  Callback.register "describe_10" describe_10;
   Callback.register "bigarray_size_in_bytes" bigarray_size_in_bytes;
   Callback.register "increment_bytes" increment_bytes;
   Callback.register "decrement_bytes" decrement_bytes;

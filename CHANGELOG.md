@@ -25,10 +25,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
-- **Breaking**: Functions declared with `ocaml!` that have up to 3 parameters are generic now, to accept both
-  `OCamlRef` arguments and Rust values:
+- **Breaking**: Functions declared with `ocaml!` are generic now, to accept both `OCamlRef` arguments and Rust values:
     * They can't be used where a function pointer is expected. Wrap the call in a closure instead.
     * References to an `OCamlRef` are not accepted. Pass `ocaml_ref` instead of `&ocaml_ref`.
+    * They can have up to 32 parameters.
 
 ### Removed
 

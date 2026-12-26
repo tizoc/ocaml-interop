@@ -5,7 +5,7 @@
 //! and after that is in `tests/runtime_lifecycle.rs`, because it needs its own process.
 
 use crate::{twice, with_domain_lock};
-use ocaml_interop::{ocaml, OCamlInt, OCamlRuntime};
+use ocaml_interop::{ocaml, BoxRoot, OCamlFloat, OCamlInt, OCamlRuntime, ToOCaml};
 use std::panic::{catch_unwind, AssertUnwindSafe};
 
 ocaml! {
@@ -61,4 +61,36 @@ fn test_domain_lock_is_released_after_panic() {
     }));
     assert!(result.is_err());
     with_domain_lock(|cr| assert_eq!(twice(cr, 10), 20));
+}
+
+mod many_parameters {
+    use super::*;
+
+    ocaml! {
+        fn describe_4(a: OCamlInt, b: String, c: OCamlFloat, d: bool) -> String;
+        // The names of the parameters can be those of types
+        fn describe_10(
+            string: String, bool: OCamlInt, c: OCamlInt, d: OCamlInt, e: OCamlInt,
+            f: OCamlInt, g: OCamlInt, h: OCamlInt, i: OCamlInt, str: String,
+        ) -> String;
+    }
+
+    #[test]
+    fn test_rust_values_with_many_parameters() {
+        with_domain_lock(|cr| {
+            let int: BoxRoot<OCamlInt> = 1i64.to_boxroot(cr);
+            let text: BoxRoot<String> = "text".to_boxroot(cr);
+
+            let result = describe_4(cr, 1i64, "text", 1.5, true);
+            assert_eq!(result.to_rust::<String>(cr), "1 text 1.5 true");
+            let result = describe_4(cr, &int, &text, 1.5, &false);
+            assert_eq!(result.to_rust::<String>(cr), "1 text 1.5 false");
+
+            let owned = "owned".to_owned();
+            let result = describe_10(
+                cr, &owned, 2i64, &int, 4i64, 5i64, 6i64, 7i64, 8i64, 9i64, &text,
+            );
+            assert_eq!(result.to_rust::<String>(cr), "owned 2 1 4 5 6 7 8 9 text");
+        });
+    }
 }

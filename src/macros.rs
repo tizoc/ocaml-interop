@@ -121,12 +121,14 @@ macro_rules! ocaml {
     ($vis:vis fn $name:ident(
         $($arg:ident: $typ:ty),+ $(,)?
     ) $(-> $rtyp:ty)?; $($t:tt)*) => {
-        $vis fn $name<'a>(
-            cr: &'a mut $crate::OCamlRuntime,
-            $($arg: $crate::OCamlRef<$typ>),+
-    ) -> $crate::BoxRoot<$crate::default_to_unit!($($rtyp)?)> {
-            $crate::ocaml_closure_reference!(closure, $name);
-            $crate::BoxRoot::new(closure.call_n(cr, &mut [$(unsafe { $arg.get_raw() }),+]))
+        $crate::ocaml_function_with_many_params! {
+            [$vis fn $name $(-> $rtyp)?] [] [$($arg: $typ,)+]
+            [
+                RustT1 RustT2 RustT3 RustT4 RustT5 RustT6 RustT7 RustT8
+                RustT9 RustT10 RustT11 RustT12 RustT13 RustT14 RustT15 RustT16
+                RustT17 RustT18 RustT19 RustT20 RustT21 RustT22 RustT23 RustT24
+                RustT25 RustT26 RustT27 RustT28 RustT29 RustT30 RustT31 RustT32
+            ]
         }
 
         $crate::ocaml!($($t)*);
@@ -134,6 +136,53 @@ macro_rules! ocaml {
 }
 
 // Internal utility macros
+
+// Each parameter needs a type parameter with its own name, and a macro can't create names,
+// so they are taken from a list.
+#[doc(hidden)]
+#[macro_export]
+macro_rules! ocaml_function_with_many_params {
+    (
+        [$($signature:tt)*] [$($params:tt)*] [$arg:ident: $typ:ty, $($pending:tt)*]
+        [$rust_typ:ident $($rust_typs:ident)*]
+    ) => {
+        $crate::ocaml_function_with_many_params! {
+            [$($signature)*] [$($params)* ($arg: $typ, $rust_typ)] [$($pending)*]
+            [$($rust_typs)*]
+        }
+    };
+
+    (
+        [$vis:vis fn $name:ident $(-> $rtyp:ty)?] [$(($arg:ident: $typ:ty, $rust_typ:ident))+] []
+        [$($rust_typs:ident)*]
+    ) => {
+        $vis fn $name<'a, 'b: 'a, $($rust_typ),+>(
+            cr: &'a mut $crate::OCamlRuntime,
+            $($arg: impl $crate::OCamlParam<'a, 'b, $rust_typ, $typ>),+
+        ) -> $crate::BoxRoot<$crate::default_to_unit!($($rtyp)?)> {
+            $crate::ocaml_closure_reference!(closure, $name);
+            $(let $arg = $arg.to_rooted(cr);)+
+            $(
+                let $arg = match $arg {
+                    $crate::RefOrRooted::Ref(r) => r,
+                    $crate::RefOrRooted::Root(ref root) => &**root,
+                };
+            )+
+            // Nothing can allocate between this and the call
+            $crate::BoxRoot::new(closure.call_n(cr, &mut [$(unsafe { $arg.get_raw() }),+]))
+        }
+    };
+
+    (
+        [$vis:vis fn $name:ident $(-> $rtyp:ty)?] [$($params:tt)*] [$($pending:tt)+] []
+    ) => {
+        ::core::compile_error!(::core::concat!(
+            "`",
+            ::core::stringify!($name),
+            "` has more than 32 parameters, which is the limit of `ocaml!`"
+        ));
+    };
+}
 
 #[doc(hidden)]
 #[macro_export]
