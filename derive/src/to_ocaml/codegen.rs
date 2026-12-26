@@ -7,8 +7,9 @@ use syn::{DeriveInput, Ident};
 
 use crate::common::{
     field_processing::{
-        create_ocaml_block, create_ocaml_tuple, create_polymorphic_variant_block,
-        generate_field_conversion_and_storage, generate_struct_field_conversions, get_ocaml_type,
+        create_ocaml_block, create_ocaml_record, create_ocaml_tuple,
+        create_polymorphic_variant_block, generate_field_conversion_and_storage,
+        generate_float_record_check, generate_struct_field_conversions, get_ocaml_type,
         make_field_var, TypeDirection,
     },
     parsing::{parse_input, EnumKind, TypeRep, TypeRepData, VariantKind},
@@ -199,7 +200,12 @@ fn codegen_struct_impl(
     let ocaml_type_ident_token_stream = &type_rep.ocaml_target_type_ident_ts;
 
     let record_var = Ident::new("record_root", proc_macro2::Span::call_site());
-    let record_allocation = create_ocaml_block(fields.len(), 0); // Tag 0 for records/structs
+    let float_record_check = generate_float_record_check(fields, TypeDirection::ToOCaml);
+    let record_allocation = if float_record_check.is_some() {
+        create_ocaml_record(fields.len())
+    } else {
+        create_ocaml_block(fields.len(), 0) // Tag 0 for tuples
+    };
 
     let container_expr = quote! { #record_var.get_raw() };
     let field_processing_quotes =
@@ -213,6 +219,7 @@ fn codegen_struct_impl(
         });
 
     let body = quote! {
+        #float_record_check
         let #record_var: ::ocaml_interop::BoxRoot<()> = #record_allocation;
         #(#field_processing_quotes)*
         unsafe { ::ocaml_interop::OCaml::new(cr, #record_var.get_raw()) }

@@ -1,0 +1,137 @@
+// Copyright (c) Bruno Deferrari
+// SPDX-License-Identifier: MIT
+
+//! Round trips for the memory layouts that OCaml uses for each shape of type.
+
+use crate::with_domain_lock;
+use ocaml_interop::*;
+
+/// A Rust type other than `f64` that converts to and from an OCaml `float`.
+#[derive(Debug, PartialEq)]
+struct Meters(f64);
+
+unsafe impl ToOCaml<OCamlFloat> for Meters {
+    fn to_ocaml<'a>(&self, cr: &'a mut OCamlRuntime) -> OCaml<'a, OCamlFloat> {
+        self.0.to_ocaml(cr)
+    }
+}
+
+unsafe impl FromOCaml<OCamlFloat> for Meters {
+    fn from_ocaml(v: OCaml<OCamlFloat>) -> Self {
+        Meters(v.to_rust())
+    }
+}
+
+#[derive(ToOCaml, FromOCaml, Debug, PartialEq)]
+struct FloatRecord {
+    x: f64,
+    #[ocaml(as_ = "OCamlFloat")]
+    y: Meters,
+}
+
+#[derive(ToOCaml, FromOCaml, Debug, PartialEq)]
+struct SingleFloatRecord {
+    value: f64,
+}
+
+#[derive(ToOCaml, FromOCaml, Debug, PartialEq)]
+struct MixedRecord {
+    weight: f64,
+    #[ocaml(as_ = "OCamlInt")]
+    count: i64,
+}
+
+#[derive(ToOCaml, FromOCaml, Debug, PartialEq)]
+struct GenericRecord<T>
+where
+    T: DefaultOCamlMapping,
+    T: ToOCaml<<T as DefaultOCamlMapping>::OCamlType>,
+    T: FromOCaml<<T as DefaultOCamlMapping>::OCamlType>,
+{
+    first: T,
+    second: T,
+}
+
+#[derive(ToOCaml, FromOCaml, Debug, PartialEq)]
+enum FloatVariant {
+    Pair(f64, f64),
+    Inline { a: f64, b: f64 },
+}
+
+#[derive(ToOCaml, FromOCaml, Debug, PartialEq)]
+#[ocaml(as_ = "(OCamlFloat, OCamlFloat)")]
+struct FloatTuple(f64, f64);
+
+ocaml! {
+    fn make_float_record(x: OCamlFloat, y: OCamlFloat) -> FloatRecord;
+    fn stringify_float_record(record: FloatRecord) -> String;
+    fn make_single_float_record(value: OCamlFloat) -> SingleFloatRecord;
+    fn stringify_single_float_record(record: SingleFloatRecord) -> String;
+    fn make_mixed_record(weight: OCamlFloat, count: OCamlInt) -> MixedRecord;
+    fn stringify_mixed_record(record: MixedRecord) -> String;
+    fn make_generic_float_record(first: OCamlFloat, second: OCamlFloat)
+        -> GenericRecord<f64>;
+    fn stringify_generic_float_record(record: GenericRecord<f64>) -> String;
+    fn make_float_variants(unit: ()) -> OCamlList<FloatVariant>;
+    fn stringify_float_variant(variant: FloatVariant) -> String;
+}
+
+#[test]
+fn test_float_record_conversion() {
+    with_domain_lock(|cr| {
+        let record = FloatRecord {
+            x: 1.5,
+            y: Meters(-2.25),
+        };
+        let s: String = stringify_float_record(cr, &record).to_rust(cr);
+        assert_eq!(s, "{ x=1.50; y=-2.25 }");
+        let from_ocaml: FloatRecord = make_float_record(cr, 1.5, -2.25).to_rust(cr);
+        assert_eq!(from_ocaml, record);
+
+        let record = SingleFloatRecord { value: 3.5 };
+        let s: String = stringify_single_float_record(cr, &record).to_rust(cr);
+        assert_eq!(s, "{ value=3.50 }");
+        let from_ocaml: SingleFloatRecord = make_single_float_record(cr, 3.5).to_rust(cr);
+        assert_eq!(from_ocaml, record);
+    });
+}
+
+#[test]
+fn test_boxed_float_field_conversion() {
+    // None of these is stored as a flat block of doubles by OCaml
+    with_domain_lock(|cr| {
+        let record = MixedRecord {
+            weight: 1.5,
+            count: 7,
+        };
+        let s: String = stringify_mixed_record(cr, &record).to_rust(cr);
+        assert_eq!(s, "{ weight=1.50; count=7 }");
+        let from_ocaml: MixedRecord = make_mixed_record(cr, 1.5, 7).to_rust(cr);
+        assert_eq!(from_ocaml, record);
+
+        let record = GenericRecord {
+            first: 1.5,
+            second: 2.5,
+        };
+        let s: String = stringify_generic_float_record(cr, &record).to_rust(cr);
+        assert_eq!(s, "{ first=1.50; second=2.50 }");
+        let from_ocaml: GenericRecord<f64> = make_generic_float_record(cr, 1.5, 2.5).to_rust(cr);
+        assert_eq!(from_ocaml, record);
+
+        let variants = vec![
+            FloatVariant::Pair(1.5, 2.5),
+            FloatVariant::Inline { a: 3.5, b: 4.5 },
+        ];
+        let from_ocaml: Vec<FloatVariant> = make_float_variants(cr, ()).to_rust(cr);
+        assert_eq!(from_ocaml, variants);
+        let strings: Vec<String> = variants
+            .iter()
+            .map(|variant| stringify_float_variant(cr, variant).to_rust(cr))
+            .collect();
+        assert_eq!(strings, ["Pair(1.50, 2.50)", "Inline{ a=3.50; b=4.50 }"]);
+
+        let tuple = FloatTuple(1.5, 2.5).to_boxroot(cr);
+        assert_eq!(tuple.to_rust::<(f64, f64)>(cr), (1.5, 2.5));
+        assert_eq!(tuple.to_rust::<FloatTuple>(cr), FloatTuple(1.5, 2.5));
+    });
+}

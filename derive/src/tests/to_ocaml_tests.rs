@@ -21,23 +21,36 @@ fn test_to_ocaml_simple_struct_placeholder() {
                 &self,
                 cr: &'a mut ::ocaml_interop::OCamlRuntime
             ) -> ::ocaml_interop::OCaml<'a, MySimpleStruct> {
-                let record_root: ::ocaml_interop::BoxRoot<()> = ::ocaml_interop::BoxRoot::new(unsafe {
-                    ::ocaml_interop::OCaml::new(cr, ::ocaml_interop::internal::caml_alloc(3usize, 0))
-                });
+                let is_float_record = {
+                    #[allow(unused_imports)]
+                    use ::ocaml_interop::internal::NonFloatFieldType as _;
+                    ::ocaml_interop::internal::FieldType::<OCamlInt>::IS_FLOAT &&
+                        ::ocaml_interop::internal::FieldType::< <String as ::ocaml_interop::DefaultOCamlMapping>::OCamlType >::IS_FLOAT &&
+                        ::ocaml_interop::internal::FieldType::< <i64 as ::ocaml_interop::DefaultOCamlMapping>::OCamlType >::IS_FLOAT
+                };
+                let record_root: ::ocaml_interop::BoxRoot<()> = unsafe {
+                    ::ocaml_interop::internal::alloc_record(cr, 3usize, is_float_record)
+                };
 
                 let field_a_ocaml: ::ocaml_interop::OCaml<OCamlInt> = self.a.to_ocaml(cr);
                 unsafe {
-                    ::ocaml_interop::internal::store_field(record_root.get_raw(), 0usize, field_a_ocaml.raw());
+                    ::ocaml_interop::internal::store_record_field(
+                        record_root.get_raw(), 0usize, field_a_ocaml.raw(), is_float_record
+                    );
                 }
 
                 let field_b_ocaml: ::ocaml_interop::OCaml< <String as ::ocaml_interop::DefaultOCamlMapping>::OCamlType> = self.b.to_ocaml(cr);
                 unsafe {
-                    ::ocaml_interop::internal::store_field(record_root.get_raw(), 1usize, field_b_ocaml.raw());
+                    ::ocaml_interop::internal::store_record_field(
+                        record_root.get_raw(), 1usize, field_b_ocaml.raw(), is_float_record
+                    );
                 }
 
                 let field_c_ocaml: ::ocaml_interop::OCaml< <i64 as ::ocaml_interop::DefaultOCamlMapping>::OCamlType> = self.c.to_ocaml(cr);
                 unsafe {
-                    ::ocaml_interop::internal::store_field(record_root.get_raw(), 2usize, field_c_ocaml.raw());
+                    ::ocaml_interop::internal::store_record_field(
+                        record_root.get_raw(), 2usize, field_c_ocaml.raw(), is_float_record
+                    );
                 }
 
                 unsafe { ::ocaml_interop::OCaml::new(cr, record_root.get_raw()) }
@@ -189,18 +202,28 @@ fn test_to_ocaml_generic_struct_placeholder() {
                 &self,
                 cr: &'a mut ::ocaml_interop::OCamlRuntime
             ) -> ::ocaml_interop::OCaml<'a, MyGenericStruct<T, U> > {
-                let record_root: ::ocaml_interop::BoxRoot<()> = ::ocaml_interop::BoxRoot::new(unsafe {
-                    ::ocaml_interop::OCaml::new(cr, ::ocaml_interop::internal::caml_alloc(2usize, 0))
-                });
+                let is_float_record = {
+                    #[allow(unused_imports)]
+                    use ::ocaml_interop::internal::NonFloatFieldType as _;
+                    ::ocaml_interop::internal::FieldType::< <T as ::ocaml_interop::DefaultOCamlMapping>::OCamlType >::IS_FLOAT &&
+                        ::ocaml_interop::internal::FieldType::< <U as ::ocaml_interop::DefaultOCamlMapping>::OCamlType >::IS_FLOAT
+                };
+                let record_root: ::ocaml_interop::BoxRoot<()> = unsafe {
+                    ::ocaml_interop::internal::alloc_record(cr, 2usize, is_float_record)
+                };
 
                 let field_data_ocaml: ::ocaml_interop::OCaml< <T as ::ocaml_interop::DefaultOCamlMapping>::OCamlType> = self.data.to_ocaml(cr);
                 unsafe {
-                    ::ocaml_interop::internal::store_field(record_root.get_raw(), 0usize, field_data_ocaml.raw());
+                    ::ocaml_interop::internal::store_record_field(
+                        record_root.get_raw(), 0usize, field_data_ocaml.raw(), is_float_record
+                    );
                 }
 
                 let field_info_ocaml: ::ocaml_interop::OCaml< <U as ::ocaml_interop::DefaultOCamlMapping>::OCamlType> = self.info.to_ocaml(cr);
                 unsafe {
-                    ::ocaml_interop::internal::store_field(record_root.get_raw(), 1usize, field_info_ocaml.raw());
+                    ::ocaml_interop::internal::store_record_field(
+                        record_root.get_raw(), 1usize, field_info_ocaml.raw(), is_float_record
+                    );
                 }
 
                 unsafe { ::ocaml_interop::OCaml::new(cr, record_root.get_raw()) }

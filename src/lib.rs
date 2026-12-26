@@ -120,6 +120,7 @@ mod error;
 mod macros;
 mod memory;
 mod mlvalues;
+mod record;
 mod runtime;
 #[doc = include_str!("../docs/README.md")]
 pub mod user_guides;
@@ -253,6 +254,10 @@ pub mod internal {
     pub use crate::memory::{alloc_tuple, caml_alloc, store_field};
     pub use crate::mlvalues::tag;
     pub use crate::mlvalues::UNIT;
+    pub use crate::record::{
+        alloc_record, boxed_float_record_field, float_record_field, store_record_field, FieldType,
+        NonFloatFieldType,
+    };
     pub use crate::runtime::internal::{recover_runtime_handle, recover_runtime_handle_mut};
     pub use ocaml_boxroot_sys::boxroot_teardown;
     pub use ocaml_sys::caml_hash_variant;

@@ -21,6 +21,21 @@ type polymorphic_enum = [
   | `Multiple of (int * string)
 ]
 
+(* Records where every field is a [float] are stored as a flat block of
+   unboxed doubles. Everything else boxes its floats, including generic
+   records, constructor arguments and inline records. *)
+type float_record = { x: float; y: float }
+
+type single_float_record = { value: float }
+
+type mixed_record = { weight: float; count: int }
+
+type 'a generic_record = { first: 'a; second: 'a }
+
+type float_variant =
+  | Pair of float * float
+  | Inline of { a: float; b: float }
+
 let increment_bytes bytes first_n =
   let limit = (min (Bytes.length bytes) first_n) - 1 in
   for i = 0 to limit do
@@ -64,6 +79,26 @@ let stringify_polymorphic_variant = function
   | `Multiple (n, s) -> Printf.sprintf "Multiple(%d, %s)" n s
   | `Unit -> "Unit"
 
+let make_float_record x y = { x; y }
+let stringify_float_record { x; y } = Printf.sprintf "{ x=%.2f; y=%.2f }" x y
+
+let make_single_float_record value = { value }
+let stringify_single_float_record { value } = Printf.sprintf "{ value=%.2f }" value
+
+let make_mixed_record weight count = { weight; count }
+let stringify_mixed_record { weight; count } =
+  Printf.sprintf "{ weight=%.2f; count=%d }" weight count
+
+let make_generic_float_record first second : float generic_record =
+  { first; second }
+let stringify_generic_float_record ({ first; second } : float generic_record) =
+  Printf.sprintf "{ first=%.2f; second=%.2f }" first second
+
+let make_float_variants () = [ Pair (1.5, 2.5); Inline { a = 3.5; b = 4.5 } ]
+let stringify_float_variant = function
+  | Pair (a, b) -> Printf.sprintf "Pair(%.2f, %.2f)" a b
+  | Inline { a; b } -> Printf.sprintf "Inline{ a=%.2f; b=%.2f }" a b
+
 let raises_message_exception msg = failwith msg
 
 let raises_nonblock_exception () = raise Not_found
@@ -97,6 +132,16 @@ let () =
   Callback.register "stringify_record" stringify_record;
   Callback.register "stringify_variant" stringify_variant;
   Callback.register "stringify_polymorphic_variant" stringify_polymorphic_variant;
+  Callback.register "make_float_record" make_float_record;
+  Callback.register "stringify_float_record" stringify_float_record;
+  Callback.register "make_single_float_record" make_single_float_record;
+  Callback.register "stringify_single_float_record" stringify_single_float_record;
+  Callback.register "make_mixed_record" make_mixed_record;
+  Callback.register "stringify_mixed_record" stringify_mixed_record;
+  Callback.register "make_generic_float_record" make_generic_float_record;
+  Callback.register "stringify_generic_float_record" stringify_generic_float_record;
+  Callback.register "make_float_variants" make_float_variants;
+  Callback.register "stringify_float_variant" stringify_float_variant;
   Callback.register "raises_message_exception" raises_message_exception;
   Callback.register "raises_nonmessage_exception" raises_nonmessage_exception;
   Callback.register "raises_nonblock_exception" raises_nonblock_exception;

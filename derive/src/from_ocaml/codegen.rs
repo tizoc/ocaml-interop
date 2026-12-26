@@ -7,7 +7,8 @@ use syn::{DeriveInput, Ident};
 
 use crate::common::{
     field_processing::{
-        generate_struct_field_extractions, get_ocaml_type, make_field_var, TypeDirection,
+        generate_float_record_check, generate_struct_field_extractions, get_ocaml_type,
+        make_field_var, TypeDirection,
     },
     format_type,
     parsing::{parse_input, EnumKind, TypeRep, TypeRepData, VariantKind},
@@ -182,6 +183,7 @@ fn codegen_struct_impl(
     let (impl_generics, ty_generics, where_clause) = type_rep.generics.split_for_impl();
     let ocaml_type_ident_token_stream = &type_rep.ocaml_target_type_ident_ts;
 
+    let float_record_check = generate_float_record_check(fields, TypeDirection::FromOCaml);
     let field_processing_quotes = generate_struct_field_extractions(fields, quote! { v });
 
     let struct_constructor = if fields.iter().all(|f| f.ident.is_some()) {
@@ -205,6 +207,7 @@ fn codegen_struct_impl(
         unsafe impl #impl_generics ::ocaml_interop::FromOCaml<#ocaml_type_ident_token_stream #ty_generics> for #type_ident #ty_generics #where_clause {
             fn from_ocaml(v: ::ocaml_interop::OCaml<#ocaml_type_ident_token_stream #ty_generics>) -> Self {
                 unsafe {
+                    #float_record_check
                     #(#field_processing_quotes)*
                     #struct_constructor
                 }
