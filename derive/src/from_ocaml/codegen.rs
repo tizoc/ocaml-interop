@@ -93,17 +93,29 @@ fn generate_polymorphic_variant_extraction(
     match variant.kind {
         VariantKind::Tuple => {
             let fields = &variant.fields;
+            // A single argument is stored directly in the block of the variant (after the
+            // hash of its name), but if there are more, they are stored as a tuple.
+            let (payload_setup, container, first_field_idx) = if fields.len() == 1 {
+                (quote! {}, quote! { v }, 1)
+            } else {
+                let setup = quote! { let payload = unsafe { v.field::<()>(1) }; };
+                (setup, quote! { payload }, 0)
+            };
             let field_extractions = fields
                 .iter()
                 .enumerate()
                 .map(|(idx, field)| {
                     let ocaml_type = get_ocaml_type(field, TypeDirection::FromOCaml);
-                    let idx_lit =
-                        syn::LitInt::new(&(idx + 1).to_string(), proc_macro2::Span::call_site());
+                    let idx_lit = syn::LitInt::new(
+                        &(idx + first_field_idx).to_string(),
+                        proc_macro2::Span::call_site(),
+                    );
                     let field_var = make_field_var(idx, None);
 
                     quote! {
-                        let #field_var = unsafe { v.field::<#ocaml_type>(#idx_lit).to_rust() };
+                        let #field_var = unsafe {
+                            #container.field::<#ocaml_type>(#idx_lit).to_rust()
+                        };
                     }
                 })
                 .collect::<Vec<_>>();
@@ -114,6 +126,7 @@ fn generate_polymorphic_variant_extraction(
 
             Ok(quote! {
                 unsafe { v.field::<::ocaml_interop::OCamlInt>(0).raw() } == #variant_ident {
+                    #payload_setup
                     #(#field_extractions)*
                     return Self::#variant_ident(#(#field_vars),*);
                 }

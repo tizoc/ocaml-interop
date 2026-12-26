@@ -65,7 +65,15 @@ struct FloatTuple(f64, f64);
 #[derive(ToOCaml, FromOCaml, Debug, PartialEq)]
 #[ocaml(polymorphic_variant)]
 enum PolymorphicPayloads {
+    Nothing,
     One(f64),
+    Two(#[ocaml(as_ = "OCamlInt")] i64, String),
+    Three(#[ocaml(as_ = "OCamlInt")] i64, f64, String),
+    Named {
+        name: String,
+        #[ocaml(as_ = "OCamlInt")]
+        id: i64,
+    },
 }
 
 ocaml! {
@@ -80,6 +88,8 @@ ocaml! {
     fn stringify_generic_float_record(record: GenericRecord<f64>) -> String;
     fn make_float_variants(unit: ()) -> OCamlList<FloatVariant>;
     fn stringify_float_variant(variant: FloatVariant) -> String;
+    fn make_polymorphic_payloads(unit: ()) -> OCamlList<PolymorphicPayloads>;
+    fn is_polymorphic_payloads(variants: OCamlList<PolymorphicPayloads>) -> bool;
     fn gc_compact(unit: ());
 }
 
@@ -140,6 +150,25 @@ fn test_boxed_float_field_conversion() {
         let tuple = FloatTuple(1.5, 2.5).to_boxroot(cr);
         assert_eq!(tuple.to_rust::<(f64, f64)>(cr), (1.5, 2.5));
         assert_eq!(tuple.to_rust::<FloatTuple>(cr), FloatTuple(1.5, 2.5));
+    });
+}
+
+#[test]
+fn test_polymorphic_variant_payloads() {
+    with_domain_lock(|cr| {
+        let variants = vec![
+            PolymorphicPayloads::Nothing,
+            PolymorphicPayloads::One(1.5),
+            PolymorphicPayloads::Two(7, "seven".to_owned()),
+            PolymorphicPayloads::Three(8, 2.5, "eight".to_owned()),
+            PolymorphicPayloads::Named {
+                name: "nine".to_owned(),
+                id: 9,
+            },
+        ];
+        assert!(is_polymorphic_payloads(cr, &variants).to_rust::<bool>(cr));
+        let from_ocaml: Vec<PolymorphicPayloads> = make_polymorphic_payloads(cr, ()).to_rust(cr);
+        assert_eq!(from_ocaml, variants);
     });
 }
 
