@@ -15,33 +15,26 @@ pub enum DuneInvocation {
     OpamExec,
 }
 
-fn find_dune_project_location<P: AsRef<Path>>(base_dir: P) -> Option<String> {
-    let mut path = base_dir.as_ref().to_path_buf();
-    while let Some(parent) = path.parent() {
-        if parent.join("dune-project").exists() {
-            return Some(parent.to_string_lossy().into_owned());
-        }
-        path = parent.to_path_buf();
-    }
-    None
-}
-
-fn dir_relative_to_dune_project<P: AsRef<Path>, Q: AsRef<Path>>(
-    base_dir: P,
-    dune_project_dir: Q,
-) -> Option<String> {
-    let path = base_dir.as_ref();
-    if let Ok(relative_path) = path.strip_prefix(dune_project_dir.as_ref()) {
-        return Some(relative_path.to_string_lossy().into_owned());
-    }
-    None
+/// Finds the root directory in the same way as `dune` does: it is the outermost directory with
+/// a `dune-workspace` file, or if there isn't any, the outermost one with a `dune-project` file.
+/// `base_dir` itself is also considered.
+fn find_dune_root(base_dir: &Path) -> Option<PathBuf> {
+    let outermost_with = |file_name: &str| {
+        base_dir
+            .ancestors()
+            .filter(|dir| dir.join(file_name).exists())
+            .last()
+            .map(Path::to_path_buf)
+    };
+    outermost_with("dune-workspace").or_else(|| outermost_with("dune-project"))
 }
 
 /// Helper for building OCaml code with dune and collecting object files for linking with Rust.
 pub struct DuneBuilder {
-    /// Absolute path to the directory containing the dune-project file.
+    /// Absolute path to the root directory of the dune project or workspace.
     dune_project_dir: PathBuf,
-    /// Absolute path to the dune build output directory (e.g. <dune_project_dir>/_build/<profile>).
+    /// Absolute path to the dune build output directory: <dune_project_dir>/_build/default.
+    /// The last component is the name of the build context, that is not related to the profile.
     dune_build_dir: PathBuf,
     /// Path to the OCaml source directory, relative to the dune project root (e.g. "ocaml").
     ocaml_build_dir: PathBuf,
@@ -63,18 +56,23 @@ impl DuneBuilder {
             panic!("CARGO_MANIFEST_DIR not set. This crate is intended for use in build scripts.");
         });
         let callable_ocaml_dir = Path::new(&manifest_dir).join(ocaml_dir.as_ref());
+        // Without symbolic links and `..`, like the current directory that dune sees
+        let callable_ocaml_dir = callable_ocaml_dir.canonicalize().unwrap_or_else(|e| {
+            panic!(
+                "Failed to find the OCaml source directory '{}': {e}",
+                callable_ocaml_dir.display()
+            )
+        });
 
-        let dune_project_dir_str = find_dune_project_location(&callable_ocaml_dir)
-            .expect("Failed to find dune project location");
-        let dune_project_dir = PathBuf::from(dune_project_dir_str);
-
-        let ocaml_build_dir_str =
-            dir_relative_to_dune_project(&callable_ocaml_dir, &dune_project_dir)
-                .expect("Failed to determine OCaml build directory relative to dune project");
-        let ocaml_build_dir = PathBuf::from(ocaml_build_dir_str);
+        let dune_project_dir =
+            find_dune_root(&callable_ocaml_dir).expect("Failed to find dune project location");
+        let ocaml_build_dir = callable_ocaml_dir
+            .strip_prefix(&dune_project_dir)
+            .expect("Failed to determine OCaml build directory relative to dune project")
+            .to_path_buf();
 
         let profile = "default".to_string();
-        let dune_build_dir = dune_project_dir.join("_build").join(&profile);
+        let dune_build_dir = dune_project_dir.join("_build").join("default");
 
         Self {
             dune_project_dir,
@@ -87,14 +85,9 @@ impl DuneBuilder {
     }
 
     /// Returns a new `DuneBuilder` instance with the specified build profile.
-    ///
-    /// The build output directory will be adjusted to `<dune_project_dir>/_build/<profile_name>`.
     pub fn with_profile(self, profile_name: &str) -> Self {
-        let new_profile = profile_name.to_string();
-        let new_dune_build_dir = self.dune_project_dir.join("_build").join(&new_profile);
         Self {
-            dune_build_dir: new_dune_build_dir,
-            profile: new_profile,
+            profile: profile_name.to_string(),
             ..self
         }
     }
@@ -165,7 +158,6 @@ impl DuneBuilder {
         }
 
         // Find all .o files in the build output directory for the ocaml dir.
-        // self.dune_build_dir is already profile-aware.
         let build_output_dir = self.dune_build_dir.join(&self.ocaml_build_dir);
         let mut objects = Vec::new();
         match std::fs::read_dir(&build_output_dir) {
