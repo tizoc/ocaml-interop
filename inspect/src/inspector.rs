@@ -6,7 +6,7 @@
 use crate::value_repr::{truncate_chars, ValueRepr};
 use ocaml_sys::{
     field as field_val, is_block, is_long, tag_val, wosize_val, Value as RawOCaml, CLOSURE, DOUBLE,
-    DOUBLE_ARRAY, INFIX, NO_SCAN, STRING, TAG_CONS, TAG_SOME,
+    DOUBLE_ARRAY, INFIX, NO_SCAN, STRING,
 };
 use std::fmt;
 
@@ -206,12 +206,10 @@ impl ValueInspector {
         match tag {
             0 => match size {
                 0 => "variant constructor or unit tuple".to_string(),
-                1 => "single-field record or tuple".to_string(),
-                2 => "pair tuple or record".to_string(),
+                1 => "option Some or single-field record".to_string(),
+                2 => "list cons cell (::), pair tuple or record".to_string(),
                 n => format!("tuple/record with {} fields", n),
             },
-            t if t == TAG_CONS => "list cons cell (::)".to_string(),
-            t if t == TAG_SOME => "option Some".to_string(),
             1..=255 => format!("variant constructor with tag {}", tag),
         }
     }
