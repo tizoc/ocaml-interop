@@ -352,7 +352,7 @@ fn test_exception_handling_nonblock_exception() {
 #[test]
 fn test_dynbox() {
     with_domain_lock(|cr| {
-        let mut list = OCaml::nil(cr).root();
+        let mut list = OCaml::nil().root();
         let mut l2;
         // Note: building a list with cons will build it in reverse order
         for e in (0u16..4).rev() {

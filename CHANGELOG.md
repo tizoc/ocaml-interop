@@ -53,6 +53,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   number. Convert it into an `i64` to handle all the values.
 - The values of the tags of polymorphic variants are calculated when the program is compiled, and not the first time that
   each one is converted.
+- **Breaking**: `OCaml::nil()` doesn't have a runtime argument anymore, like `OCaml::none()` and `OCaml::unit()`.
 
 ### Removed
 
