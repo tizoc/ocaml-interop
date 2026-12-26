@@ -120,10 +120,9 @@ impl fmt::Display for ValueRepr {
                 byte_length,
             } => {
                 // Show escaped string content, truncated if too long
-                let display_content = if content.len() > 50 {
-                    format!("{}...", &content[..50])
-                } else {
-                    content.clone()
+                let display_content = match truncate_chars(content, 50) {
+                    Some(start) => format!("{}...", start),
+                    None => content.clone(),
                 };
                 write!(f, "String({} bytes): {:?}", byte_length, display_content)
             }
@@ -139,4 +138,12 @@ impl fmt::Display for ValueRepr {
             }
         }
     }
+}
+
+/// Returns the first `max_chars` characters of `content`, or `None` if it doesn't have more.
+pub(crate) fn truncate_chars(content: &str, max_chars: usize) -> Option<&str> {
+    content
+        .char_indices()
+        .nth(max_chars)
+        .map(|(end, _)| &content[..end])
 }

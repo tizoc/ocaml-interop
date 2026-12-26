@@ -3,7 +3,7 @@
 
 //! Core value inspection functionality.
 
-use crate::value_repr::ValueRepr;
+use crate::value_repr::{truncate_chars, ValueRepr};
 use ocaml_sys::{
     field as field_val, is_block, is_long, tag_val, wosize_val, Value as RawOCaml, CLOSURE,
     DOUBLE_ARRAY, NO_SCAN, STRING, TAG_CONS, TAG_SOME,
@@ -232,13 +232,10 @@ impl ValueInspector {
             ValueRepr::String {
                 content,
                 byte_length,
-            } => {
-                if content.len() > 20 {
-                    format!("\"{}...\" ({} bytes)", &content[..20], byte_length)
-                } else {
-                    format!("\"{}\"", content)
-                }
-            }
+            } => match truncate_chars(content, 20) {
+                Some(start) => format!("\"{}...\" ({} bytes)", start, byte_length),
+                None => format!("\"{}\"", content),
+            },
             ValueRepr::Block {
                 tag,
                 size,
@@ -364,5 +361,27 @@ mod tests {
             assert!(compact.contains("42"));
             assert!(!compact.contains('\n')); // Should be single line
         }
+    }
+    #[test]
+    fn test_truncation_of_multibyte_strings() {
+        let inspect_str = |content: String| ValueInspector {
+            repr: ValueRepr::String {
+                byte_length: content.len(),
+                content,
+            },
+        };
+
+        // The byte limits are in the middle of the last characters
+        let compact = inspect_str("a".repeat(19) + "ééé").compact();
+        assert_eq!(compact, format!("\"{}é...\" (25 bytes)", "a".repeat(19)));
+
+        let display = inspect_str("a".repeat(49) + "ééé").to_string();
+        assert!(display.contains(&format!("\"{}é...\"", "a".repeat(49))));
+
+        // Not truncated, even if there are more than 20 bytes
+        assert_eq!(
+            inspect_str("é".repeat(20)).compact(),
+            format!("\"{}\"", "é".repeat(20))
+        );
     }
 }

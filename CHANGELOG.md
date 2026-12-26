@@ -44,6 +44,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   not. The failed lookup was cached, so all the later calls failed too.
 - Rust functions that are called by OCaml while the runtime shuts down (from `at_exit`) crashed if they used
   a `BoxRoot`, and so could a `BoxRoot` dropped after the shutdown.
+- `ocaml-interop-inspect` panicked when it truncated a long string in the middle of a multi-byte character.
 - `DuneBuilder` uses the same root directory as Dune. It didn't find a `dune-project` file that was in the
   directory of the OCaml sources, and it ignored `dune-workspace` files.
 - `DuneBuilder::with_profile` looked for the results of the build in a directory that doesn't exist.
