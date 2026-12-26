@@ -16,7 +16,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
     * **Breaking**: Functions cannot be `async`. They were accepted before.
     * Functions cannot have generic parameters.
     * Functions cannot be variadic.
-- `ocaml-interop-inspect` crate to inspect runtime OCaml values.
+- `ocaml-interop-inspect` crate to inspect runtime OCaml values, including the contents of strings and float arrays.
 - **Derive macros for automatic trait implementation**: New derive macros in the `ocaml-interop-derive` crate:
     * `#[derive(ToOCaml)]` - Automatically generates `ToOCaml` trait implementations for structs and enums.
     * `#[derive(FromOCaml)]` - Automatically generates `FromOCaml` trait implementations for structs and enums.

@@ -6,6 +6,7 @@ use std::fmt;
 
 /// Represents the different types of OCaml values.
 #[derive(Debug, Clone, PartialEq)]
+#[non_exhaustive]
 pub enum ValueRepr {
     /// An immediate value (integer, boolean, unit, etc.)
     Immediate {
@@ -27,12 +28,17 @@ pub enum ValueRepr {
     },
     /// A string value (special case of block with string tag)
     String {
-        /// The actual string content
+        /// The string content, with the sequences that are not valid UTF-8 replaced
         content: String,
         /// The byte length of the string
         byte_length: usize,
     },
-    /// A custom block (used for boxed values, bigarrays, etc.)
+    /// A float: a boxed one, or an element of a float array or of a record of floats
+    Float {
+        /// The value of the float
+        value: f64,
+    },
+    /// A custom block (used for boxed integers, bigarrays, etc.)
     Custom {
         /// The tag of the custom block
         tag: u8,
@@ -55,6 +61,7 @@ impl ValueRepr {
             ValueRepr::Immediate { .. } => "immediate",
             ValueRepr::Block { .. } => "block",
             ValueRepr::String { .. } => "string",
+            ValueRepr::Float { .. } => "float",
             ValueRepr::Custom { .. } => "custom",
             ValueRepr::Error { .. } => "error",
         }
@@ -73,6 +80,11 @@ impl ValueRepr {
     /// Check if this is a string value
     pub fn is_string(&self) -> bool {
         matches!(self, ValueRepr::String { .. })
+    }
+
+    /// Check if this is a float
+    pub fn is_float(&self) -> bool {
+        matches!(self, ValueRepr::Float { .. })
     }
 
     /// Check if this is a custom block
@@ -124,6 +136,9 @@ impl fmt::Display for ValueRepr {
                     None => content.clone(),
                 };
                 write!(f, "String({} bytes): {:?}", byte_length, display_content)
+            }
+            ValueRepr::Float { value } => {
+                write!(f, "Float({:?})", value)
             }
             ValueRepr::Custom {
                 tag,

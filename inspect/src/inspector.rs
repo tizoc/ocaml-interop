@@ -32,7 +32,7 @@ impl ValueInspector {
     /// The caller must ensure that the `RawOCaml` value is valid and points
     /// to a properly initialized OCaml value.
     pub unsafe fn inspect(raw: RawOCaml) -> Self {
-        let repr = Self::inspect_value_recursive(raw, 0);
+        let repr = Self::inspect_value_recursive(raw, &mut Vec::new());
         ValueInspector { repr }
     }
 
@@ -46,9 +46,17 @@ impl ValueInspector {
         Self::compact_repr(&self.repr, 0)
     }
 
-    /// Recursively inspect an OCaml value with depth tracking.
-    unsafe fn inspect_value_recursive(raw: RawOCaml, depth: usize) -> ValueRepr {
-        if depth > MAX_DEPTH {
+    /// Recursively inspect an OCaml value. `parents` has the blocks that contain it.
+    unsafe fn inspect_value_recursive(raw: RawOCaml, parents: &mut Vec<RawOCaml>) -> ValueRepr {
+        if let Some(levels) = parents.iter().rev().position(|parent| *parent == raw) {
+            return ValueRepr::Error {
+                message: format!(
+                    "Cyclic value, this is the block that is {} level(s) above",
+                    levels + 1
+                ),
+            };
+        }
+        if parents.len() > MAX_DEPTH {
             return ValueRepr::Error {
                 message: format!("Maximum inspection depth ({}) exceeded", MAX_DEPTH),
             };
@@ -59,7 +67,7 @@ impl ValueInspector {
             Self::inspect_immediate(raw)
         } else if is_block(raw) {
             // Block value
-            Self::inspect_block(raw, depth)
+            Self::inspect_block(raw, parents)
         } else {
             ValueRepr::Error {
                 message: "Invalid OCaml value: neither immediate nor block".to_string(),
@@ -98,7 +106,7 @@ impl ValueInspector {
     }
 
     /// Inspect a block value.
-    unsafe fn inspect_block(raw: RawOCaml, depth: usize) -> ValueRepr {
+    unsafe fn inspect_block(raw: RawOCaml, parents: &mut Vec<RawOCaml>) -> ValueRepr {
         let tag = tag_val(raw);
         let size = wosize_val(raw);
 
@@ -117,10 +125,8 @@ impl ValueInspector {
             },
 
             // Double tag (boxed float)
-            t if t == DOUBLE => ValueRepr::Custom {
-                tag,
-                size,
-                description: format!("boxed float {:?}", *(raw as *const f64)),
+            t if t == DOUBLE => ValueRepr::Float {
+                value: *(raw as *const f64),
             },
 
             // Custom blocks (for custom C types, bigarrays, etc.)
@@ -131,7 +137,7 @@ impl ValueInspector {
             },
 
             // Regular block (variant, tuple, record, etc.)
-            _ => Self::inspect_regular_block(raw, tag, size, depth),
+            _ => Self::inspect_regular_block(raw, tag, size, parents),
         }
     }
 
@@ -143,47 +149,38 @@ impl ValueInspector {
         let unused_bytes = *(raw as *const u8).add(block_size - 1) as usize;
         let byte_length = block_size - 1 - unused_bytes;
 
-        let content = format!("<string block, {} bytes>", byte_length);
+        let bytes = std::slice::from_raw_parts(raw as *const u8, byte_length);
 
         ValueRepr::String {
-            content,
+            content: String::from_utf8_lossy(bytes).into_owned(),
             byte_length,
         }
     }
 
-    /// Inspect a float array (double array).
+    /// Inspect a float array, or a record in which all the fields are floats.
     unsafe fn inspect_float_array(raw: RawOCaml) -> ValueRepr {
-        let size = wosize_val(raw);
-        let interpretation = format!("float array of {} elements", size);
+        // The elements are not values, they are stored directly in the block
+        let size = wosize_val(raw) * std::mem::size_of::<RawOCaml>() / std::mem::size_of::<f64>();
+        let fields = Self::inspect_fields(size, |i| ValueRepr::Float {
+            value: *(raw as *const f64).add(i),
+        });
 
-        // For float arrays, we could extract the actual values but for now
-        // we'll just show it as a custom block
         ValueRepr::Block {
             tag: DOUBLE_ARRAY,
             size,
-            fields: vec![], // We don't recurse into float array elements for now
-            interpretation,
+            fields,
+            interpretation: format!("float array or record of {} floats", size),
         }
     }
 
-    /// Inspect a regular block (variant, tuple, record, etc.).
-    unsafe fn inspect_regular_block(
-        raw: RawOCaml,
-        tag: u8,
+    /// Inspect the first fields of a block, to avoid excessive output.
+    fn inspect_fields(
         size: usize,
-        depth: usize,
-    ) -> ValueRepr {
-        let interpretation = Self::interpret_block_type(tag, size);
-
-        // Recursively inspect fields, but limit the number to avoid excessive output
-        let fields_to_inspect = std::cmp::min(size, MAX_FIELDS_DISPLAY);
-        let mut fields = Vec::with_capacity(fields_to_inspect);
-
-        for i in 0..fields_to_inspect {
-            let field_raw = unsafe { *(field_val(raw, i) as *const RawOCaml) };
-            let field_repr = Self::inspect_value_recursive(field_raw, depth + 1);
-            fields.push(field_repr);
-        }
+        inspect_field: impl FnMut(usize) -> ValueRepr,
+    ) -> Vec<ValueRepr> {
+        let mut fields: Vec<_> = (0..size.min(MAX_FIELDS_DISPLAY))
+            .map(inspect_field)
+            .collect();
 
         // If we truncated fields, add a note
         if size > MAX_FIELDS_DISPLAY {
@@ -191,6 +188,24 @@ impl ValueInspector {
                 message: format!("... and {} more fields", size - MAX_FIELDS_DISPLAY),
             });
         }
+        fields
+    }
+
+    /// Inspect a regular block (variant, tuple, record, etc.).
+    unsafe fn inspect_regular_block(
+        raw: RawOCaml,
+        tag: u8,
+        size: usize,
+        parents: &mut Vec<RawOCaml>,
+    ) -> ValueRepr {
+        let interpretation = Self::interpret_block_type(tag, size);
+
+        parents.push(raw);
+        let fields = Self::inspect_fields(size, |i| {
+            let field_raw = *(field_val(raw, i) as *const RawOCaml);
+            Self::inspect_value_recursive(field_raw, parents)
+        });
+        parents.pop();
 
         ValueRepr::Block {
             tag,
@@ -236,8 +251,8 @@ impl ValueInspector {
                 content,
                 byte_length,
             } => match truncate_chars(content, 20) {
-                Some(start) => format!("\"{}...\" ({} bytes)", start, byte_length),
-                None => format!("\"{}\"", content),
+                Some(start) => format!("{:?} ({} bytes)", format!("{start}..."), byte_length),
+                None => format!("{:?}", content),
             },
             ValueRepr::Block {
                 tag,
@@ -267,6 +282,7 @@ impl ValueInspector {
                     format!("{} [{}]", interpretation, fields_str)
                 }
             }
+            ValueRepr::Float { value } => format!("{:?}", value),
             ValueRepr::Custom {
                 description,
                 tag,
@@ -365,6 +381,7 @@ mod tests {
             assert!(!compact.contains('\n')); // Should be single line
         }
     }
+
     #[test]
     fn test_truncation_of_multibyte_strings() {
         let inspect_str = |content: String| ValueInspector {
@@ -387,40 +404,102 @@ mod tests {
             format!("\"{}\"", "é".repeat(20))
         );
     }
+
+    /// A block with a header followed by the contents, like OCaml has them in memory.
+    fn block(tag: u8, contents: &[u64]) -> Vec<u64> {
+        let mut block = vec![((contents.len() as u64) << 10) | tag as u64];
+        block.extend_from_slice(contents);
+        block
+    }
+
+    fn raw_value(block: &[u64]) -> RawOCaml {
+        block[1..].as_ptr() as RawOCaml
+    }
+
+    fn inspect_block(tag: u8, contents: &[u64]) -> ValueRepr {
+        let block = block(tag, contents);
+        unsafe { ValueInspector::inspect(raw_value(&block)) }.repr
+    }
+
+    fn fields(repr: ValueRepr) -> Vec<ValueRepr> {
+        match repr {
+            ValueRepr::Block { fields, .. } => fields,
+            repr => panic!("unexpected representation: {repr:?}"),
+        }
+    }
+
+    #[test]
+    fn test_string_contents() {
+        // The last byte tells how much padding there is before it
+        for (expected, contents) in [
+            ("", vec![u64::from_ne_bytes(*b"\0\0\0\0\0\0\0\x07")]),
+            ("abc", vec![u64::from_ne_bytes(*b"abc\0\0\0\0\x04")]),
+            ("a\0\ncdef", vec![u64::from_ne_bytes(*b"a\0\ncdef\0")]),
+            (
+                "aaaaaaaa",
+                vec![
+                    0x6161616161616161,
+                    u64::from_ne_bytes(*b"\0\0\0\0\0\0\0\x07"),
+                ],
+            ),
+        ] {
+            let expected = ValueRepr::String {
+                content: expected.to_string(),
+                byte_length: expected.len(),
+            };
+            assert_eq!(inspect_block(STRING, &contents), expected);
+        }
+
+        let invalid = inspect_block(STRING, &[u64::from_ne_bytes(*b"a\xffb\0\0\0\0\x04")]);
+        assert_eq!(invalid.to_string(), "String(3 bytes): \"a\u{fffd}b\"");
+
+        // The compact representation is always a single line
+        let block = block(STRING, &[u64::from_ne_bytes(*b"a\nb\0\0\0\0\x04")]);
+        let compact = unsafe { ValueInspector::inspect(raw_value(&block)) }.compact();
+        assert_eq!(compact, r#""a\nb""#);
+    }
+
+    #[test]
+    fn test_floats() {
+        let float = |value| ValueRepr::Float { value };
+
+        assert_eq!(inspect_block(DOUBLE, &[1.5f64.to_bits()]), float(1.5));
+
+        let two_floats = inspect_block(DOUBLE_ARRAY, &[1.5f64.to_bits(), (-2.0f64).to_bits()]);
+        assert_eq!(fields(two_floats), [float(1.5), float(-2.0)]);
+
+        let many_floats = fields(inspect_block(DOUBLE_ARRAY, &[0; 12]));
+        assert_eq!(many_floats.len(), MAX_FIELDS_DISPLAY + 1);
+        assert_eq!(
+            many_floats[MAX_FIELDS_DISPLAY].to_string(),
+            "Error: ... and 2 more fields"
+        );
+    }
+
+    #[test]
+    fn test_cyclic_values() {
+        // let rec x = [ 1; 2 ] @ x
+        let mut second = block(0, &[5, 0]);
+        let first = block(0, &[3, raw_value(&second) as u64]);
+        second[2] = raw_value(&first) as u64;
+
+        let repr = unsafe { ValueInspector::inspect(raw_value(&first)) }.repr;
+        let second_repr = fields(repr).remove(1);
+        let cycle = fields(second_repr).remove(1);
+        assert!(cycle.to_string().contains("2 level(s) above"), "{cycle}");
+
+        // The same block more than once is not a cycle
+        let shared = block(0, &[3]);
+        let pair = inspect_block(0, &[raw_value(&shared) as u64; 2]);
+        assert!(!pair.to_string().contains("Cyclic"), "{pair}");
+    }
+
     #[test]
     fn test_blocks_that_are_not_scanned() {
-        // A header followed by the contents, like OCaml has them in memory
-        fn inspect_block(tag: u8, contents: &[u64]) -> ValueRepr {
-            let mut block = vec![((contents.len() as u64) << 10) | tag as u64];
-            block.extend_from_slice(contents);
-            let raw = block[1..].as_ptr() as RawOCaml;
-            unsafe { ValueInspector::inspect(raw) }.repr().clone()
-        }
-        fn description(repr: ValueRepr) -> String {
-            match repr {
-                ValueRepr::Custom { description, .. } => description,
-                repr => panic!("unexpected representation: {repr:?}"),
-            }
-        }
-
-        // The last byte tells how much padding there is before it
-        for (len, contents) in [
-            (0, vec![u64::from_le_bytes(*b"\0\0\0\0\0\0\0\x07")]),
-            (3, vec![u64::from_le_bytes(*b"abc\0\0\0\0\x04")]),
-            (7, vec![u64::from_le_bytes(*b"abcdefg\0")]),
-            (8, vec![0x6161616161616161, 7 << 56]),
-        ] {
-            match inspect_block(STRING, &contents) {
-                ValueRepr::String { byte_length, .. } => assert_eq!(byte_length, len),
-                repr => panic!("unexpected representation: {repr:?}"),
-            }
-        }
-
-        let boxed_float = inspect_block(ocaml_sys::DOUBLE, &[1.5f64.to_bits()]);
-        assert_eq!(description(boxed_float), "boxed float 1.5");
-
         // The contents are code pointers, that must not be read as values
-        let infix = inspect_block(ocaml_sys::INFIX, &[0x1000, 0x2000]);
-        assert_eq!(description(infix), "function closure");
+        match inspect_block(INFIX, &[0x1000, 0x2000]) {
+            ValueRepr::Custom { description, .. } => assert_eq!(description, "function closure"),
+            repr => panic!("unexpected representation: {repr:?}"),
+        }
     }
 }
