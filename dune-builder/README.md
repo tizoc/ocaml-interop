@@ -58,4 +58,13 @@ The `DuneBuilder` can be configured using a fluent interface:
 - **`with_dune_invocation(invocation: DuneInvocation)`**: Specifies how to call `dune`:
     - `DuneInvocation::OpamExec` (default): Uses `opam exec -- dune ...`.
     - `DuneInvocation::System`: Uses `dune ...` directly from the system path.
+- **`with_lock_timeout(timeout: Duration)`**: Sets how long to wait while another `dune` process is using the same build directory. The default is 5 minutes. See [Parallel builds](#parallel-builds).
 - **`build(target: T)`**: Executes the `dune build` command for the specified `target` (e.g., `my_lib.a`, `my_exe.exe.o`) and returns a `Vec<PathBuf>` of the compiled object files found in the build directory.
+
+## Parallel builds
+
+Dune locks the build directory (`_build`), so only one `dune` process can build a project at the same time. Cargo runs the build scripts in parallel, so if more than one crate of a workspace uses `DuneBuilder` with the same Dune project, each one waits for its turn.
+
+It also waits for any other `dune` process that is building the project. A `dune` in watch mode (`dune build --watch`) has the build directory locked until it is stopped. Since version 3.19 Dune sends the build to that process, but with older versions the build fails when the time set with `with_lock_timeout` ends. Cargo doesn't show the output of a build script while it is running, unless it is called with `-vv`.
+
+If the build script is itself running inside of a Dune build of the same project, the build fails without waiting, because the outer `dune` doesn't release the build directory until the script finishes.

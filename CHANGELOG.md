@@ -22,6 +22,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Default type mappings**: `DefaultOCamlMapping` trait for automatic type inference in derive macros.
 - **Flexible function parameters**: OCaml functions can now accept both `OCamlRef` arguments and convertible Rust values.
 - Tuples of 10 elements can be converted from OCaml. Before, they could only be converted to OCaml.
+- `DuneBuilder::with_lock_timeout` sets how long to wait while another Dune process uses the same build directory.
 
 ### Changed
 
@@ -68,6 +69,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `DuneBuilder` uses the same root directory as Dune. It didn't find a `dune-project` file that was in the
   directory of the OCaml sources, and it ignored `dune-workspace` files.
 - `DuneBuilder::with_profile` looked for the results of the build in a directory that doesn't exist.
+- `DuneBuilder::build` waits, up to 5 minutes by default, if another Dune process has locked the build directory.
+  Before, it failed, so building a workspace where more than one crate uses the same Dune project could fail.
 - Converting an `OCamlBytes` into a `String` could result in invalid UTF-8. Now the invalid sequences are
   replaced, as it is done for OCaml strings.
 - Panic messages with null bytes are preserved when raised as OCaml exceptions.
