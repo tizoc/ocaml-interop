@@ -14,10 +14,10 @@ jobs:
         os: [ubuntu-latest]
         ocaml-version: ["5.3.0"]
     steps:
-      - uses: actions/checkout@v3
+      - uses: actions/checkout@v4
       - name: OCaml/Opam cache
         id: ocaml-interop-opam-cache
-        uses: actions/cache@v3
+        uses: actions/cache@v4
         with:
           path: "~/.opam"
           key: ${{ matrix.os }}-${{ matrix.ocaml-version }}
@@ -30,13 +30,9 @@ jobs:
       - name: Add Opam switch to PATH
         run: opam var bin >> $GITHUB_PATH
       - name: Setup Rust
-        uses: actions-rs/toolchain@v1
+        uses: dtolnay/rust-toolchain@v1
         with:
-            toolchain: nightly
-            components: clippy
-            override: true
-      - name: lint
-        uses: actions-rs/clippy-check@v1
-        with:
-          token: ${{ secrets.GITHUB_TOKEN }}
-          args: --all-features --features=without-ocamlopt -- -D warnings
+          toolchain: stable
+          components: clippy
+      - name: Lint
+        run: make lint
