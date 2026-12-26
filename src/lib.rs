@@ -262,7 +262,6 @@ pub mod internal {
     pub use ocaml_boxroot_sys::boxroot_teardown;
     pub use ocaml_sys::caml_hash_variant;
     use std::ffi::CString;
-    use std::sync::OnceLock;
 
     // To bypass ocaml_sys::int_val unsafe declaration
     pub fn int_val(val: super::RawOCaml) -> isize {
@@ -306,10 +305,6 @@ pub mod internal {
         unsafe { ocaml_sys::val_int(val) }
     }
 
-    // Static storage for the OCaml exception constructor for Rust panics.
-    // This will hold the OCaml value for an exception like `exception RustPanic of string`.
-    static RUST_PANIC_EXCEPTION_CONSTRUCTOR: OnceLock<Option<super::RawOCaml>> = OnceLock::new();
-
     /// Retrieves the OCaml exception constructor for `RustPanic`.
     ///
     /// This function attempts to get a reference to an OCaml exception constructor
@@ -321,29 +316,18 @@ pub mod internal {
     /// ```
     /// Returns `None` if the exception is not found (i.e., not registered by the OCaml code).
     ///
+    /// The constructor is an OCaml value that can be moved by the GC, so it must not be stored.
+    ///
     /// # Safety
     /// This function is unsafe because `ocaml_sys::caml_named_value` interacts with the OCaml
     /// runtime and must be called when the OCaml runtime lock is held and the runtime is initialized.
     unsafe fn get_rust_panic_exception_constructor() -> Option<super::RawOCaml> {
-        if let Some(constructor_val_opt) = RUST_PANIC_EXCEPTION_CONSTRUCTOR.get() {
-            return *constructor_val_opt;
-        }
-
-        let exn_name_cstr = CString::new("rust_panic_exn").unwrap();
-        let constructor_ptr = ocaml_sys::caml_named_value(exn_name_cstr.as_ptr());
+        let constructor_ptr = ocaml_sys::caml_named_value(c"rust_panic_exn".as_ptr());
 
         if constructor_ptr.is_null() {
-            RUST_PANIC_EXCEPTION_CONSTRUCTOR.set(None).ok();
-
             None
         } else {
-            let constructor_val = *constructor_ptr;
-
-            RUST_PANIC_EXCEPTION_CONSTRUCTOR
-                .set(Some(constructor_val))
-                .ok();
-
-            Some(constructor_val)
+            Some(*constructor_ptr)
         }
     }
 

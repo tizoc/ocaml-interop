@@ -229,6 +229,27 @@ let test_rust_panic_with_message () =
   | RustPanic msg -> Alcotest.fail ("Expected no panic, but got RustPanic: " ^ msg)
   | exn -> Alcotest.fail ("Expected no panic, but got unexpected exception: " ^ Printexc.to_string exn)
 
+(* The exception is a heap allocated value like any other, so it moves *)
+let test_rust_panic_exception_moved_by_gc () =
+  let exception Fresh of string in
+  Callback.register_exception "rust_panic_exn" (Fresh "");
+  let check_panic message =
+    Alcotest.check_raises message (Fresh message) (fun () ->
+        Rust.rust_should_panic_with_message message true)
+  in
+  Fun.protect
+    ~finally:(fun () ->
+      Callback.register_exception "rust_panic_exn" (RustPanic ""))
+    (fun () ->
+      check_panic "before minor collection";
+      Gc.minor ();
+      check_panic "after minor collection";
+      let garbage = List.init 100_000 string_of_int in
+      check_panic "after reusing the minor heap";
+      Gc.compact ();
+      check_panic "after compaction";
+      ignore (Sys.opaque_identity garbage))
+
 let test_panic_while_releasing_lock () =
   let panic_message = "Testing panic during lock release" in
   Alcotest.check_raises
@@ -309,6 +330,8 @@ let () =
             test_call_ocaml_closure_and_return_exn;
           test_case "Rust.rust_rust_add_7ints" `Quick test_byte_function;
           test_case "Rust.rust_should_panic_with_message" `Quick test_rust_panic_with_message;
+          test_case "Rust.panic_exception_moved_by_gc" `Quick
+            test_rust_panic_exception_moved_by_gc;
           test_case "Rust.panic_while_releasing_lock" `Quick test_panic_while_releasing_lock;
         ] );
     ];
