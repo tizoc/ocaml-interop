@@ -138,6 +138,24 @@ fn test_rooted_arguments_are_used_directly() {
 }
 
 #[test]
+fn test_roots_need_the_domain_lock() {
+    with_domain_lock(|cr| {
+        let mut root: BoxRoot<OCamlInt> = 1i64.to_boxroot(cr);
+        cr.releasing_runtime(|| {
+            let result = catch_unwind(|| {
+                BoxRoot::new(OCaml::of_i32(2));
+            });
+            assert!(result.is_err());
+            let result = catch_unwind(AssertUnwindSafe(|| {
+                root.keep(OCaml::of_i32(2));
+            }));
+            assert!(result.is_err());
+        });
+        assert_eq!(root.to_rust::<i64>(cr), 1);
+    });
+}
+
+#[test]
 fn test_integers_that_do_not_fit() {
     const MAX: i64 = i64::MAX >> 1;
     const MIN: i64 = i64::MIN >> 1;
