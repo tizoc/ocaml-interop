@@ -135,7 +135,7 @@ The types are generated too. See the
 | Crate | Purpose |
 | :--- | :--- |
 | `ocaml-interop` | Core runtime handle, `OCaml<T>`, `BoxRoot<T>`, conversions, `ocaml!`, and re-exported derive/export macros. |
-| `ocaml-interop-derive` | Proc-macro crate providing `#[export]`, `signature!`, and derives (`ToOCaml`, `FromOCaml`, `DefaultOCamlMapping`, `OCamlDescriber`). |
+| `ocaml-interop-derive` | Proc-macro crate providing `#[export]`, `signature!`, and derives (`ToOCaml`, `FromOCaml`, `DefaultOCamlMapping`, `OCamlDescriber`, and `OCamlType` for all of them). |
 | `ocaml-interop-bindgen` | Generates OCaml type definitions and `external` declarations from Rust definitions. |
 | `ocaml-interop-dune-builder` | Helper for `build.rs` scripts that compile OCaml code with Dune and link it into Rust. |
 | `ocaml-interop-inspect` | Runtime inspection utilities for debugging raw OCaml values. |
