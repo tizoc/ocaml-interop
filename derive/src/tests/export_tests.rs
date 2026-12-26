@@ -4,7 +4,7 @@ use crate::export_internal_logic;
 
 use pretty_assertions::assert_eq;
 use proc_macro2::TokenStream;
-use quote::quote;
+use quote::{quote, ToTokens};
 use syn::{parse2, Item};
 
 /// Helper function to extract these parts of the generated code:
@@ -1254,5 +1254,53 @@ fn test_error_runtime_pattern_and_export_name() {
             .unwrap_err()
             .to_string();
         assert!(error.contains(expected), "{error}");
+    }
+}
+
+#[test]
+fn test_allowed_lints_apply_to_all_the_generated_functions() {
+    let input_function = quote! {
+        /// Documentation
+        #[allow(deprecated, clippy::all)]
+        #[expect(unused_variables, reason = "it is a test")]
+        #[inline(never)]
+        pub fn half(cr: &mut OCamlRuntime, num: f64) -> f64 {
+            num / 2.0
+        }
+    };
+    let generated: syn::File =
+        parse2(export_internal_logic(quote! {}, input_function).unwrap()).unwrap();
+    let attributes = |name: &str| {
+        let function = generated.items.iter().find_map(|item| match item {
+            syn::Item::Fn(function) if function.sig.ident == name => Some(function),
+            _ => None,
+        });
+        let attributes = function.unwrap().attrs.iter();
+        attributes
+            .map(|attr| attr.to_token_stream().to_string().replace(' ', ""))
+            .collect::<Vec<_>>()
+    };
+
+    let native = attributes("half");
+    assert!(native.contains(&"#[inline(never)]".to_string()));
+    assert!(native.contains(&"#[expect(unused_variables,reason=\"itisatest\")]".to_string()));
+    for name in [
+        "__ocaml_interop_half_byte",
+        "__ocaml_interop_signature_of_half",
+    ] {
+        let attributes = attributes(name);
+        let allowed: Vec<_> = attributes
+            .iter()
+            .filter(|attr| attr.starts_with("#[allow") || attr.starts_with("#[expect"))
+            .collect();
+        assert_eq!(
+            allowed,
+            [
+                "#[allow(deprecated,clippy::all)]",
+                "#[allow(unused_variables,reason=\"itisatest\")]"
+            ],
+            "{name}"
+        );
+        assert!(!attributes.contains(&"#[inline(never)]".to_string()));
     }
 }

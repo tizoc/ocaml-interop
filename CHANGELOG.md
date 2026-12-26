@@ -108,6 +108,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `#[ocaml_interop::export]` keeps the documentation comments and the attributes of the function, like `#[allow(...)]`.
   They were ignored.
 - **Breaking**: `#[ocaml_interop::export]` rejects `#[export_name = "..."]`. It was ignored.
+- `#[allow(...)]` and `#[expect(...)]` in a function with `#[ocaml_interop::export]` also apply to the other functions that
+  the macro generates. There were warnings about them, for example if the function uses a deprecated type.
 
 ## [0.12.0] - 2025-05-16
 

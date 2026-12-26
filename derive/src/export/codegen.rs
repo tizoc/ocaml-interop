@@ -247,10 +247,13 @@ fn generate_bytecode_function(
         (attrs, params, setup)
     };
 
+    let allowed_lints = generate_allowed_lints(data);
+
     Ok(quote! {
         #[doc(hidden)]
         #[no_mangle]
         #attrs
+        #allowed_lints
         #visibility extern "C" fn #bytecode_fn_name(#params) -> ::ocaml_interop::RawOCaml {
             // The path of the native function is not known, because it can be inside of an `impl`
             extern "C" {
@@ -320,9 +323,11 @@ fn generate_signature(data: &ExportedFnData) -> TokenStream {
         .iter()
         .map(|arg| describe_signature_type(&arg.type_detail));
     let result = describe_signature_type(&data.return_interop_detail);
+    let allowed_lints = generate_allowed_lints(data);
 
     quote! {
         #[doc(hidden)]
+        #allowed_lints
         #visibility fn #signature_fn_name() -> ::ocaml_interop::describe::Signature {
             let mut __signature = ::ocaml_interop::describe::Signature::new(
                 #name,
@@ -354,6 +359,20 @@ pub(crate) fn expand_signature(mut path: syn::Path) -> Result<TokenStream, Error
         }
         _ => Err(error),
     }
+}
+
+/// The lints that the exported function allows, for the other functions that are generated from it.
+///
+/// They use the same types, so they can trigger the same lints, but not always. That is why
+/// `expect` is replaced by `allow`.
+fn generate_allowed_lints(data: &ExportedFnData) -> TokenStream {
+    let lints = data.attrs.iter().filter_map(|attr| match &attr.meta {
+        syn::Meta::List(list) if list.path.is_ident("allow") || list.path.is_ident("expect") => {
+            Some(&list.tokens)
+        }
+        _ => None,
+    });
+    quote! { #(#[allow(#lints)])* }
 }
 
 fn requires_bytecode_stub(data: &ExportedFnData) -> bool {
