@@ -44,9 +44,17 @@ unsafe impl FromOCaml<OCamlInt> for i64 {
     }
 }
 
+/// OCaml integers have more bits, so there are values that an `i32` can't represent. Convert
+/// them into an `i64` to handle all of them.
+///
+/// # Panics
+///
+/// The conversion panics if the value doesn't fit in an `i32`.
 unsafe impl FromOCaml<OCamlInt> for i32 {
     fn from_ocaml(v: OCaml<OCamlInt>) -> Self {
-        v.to_i64() as i32
+        let n = v.to_i64();
+        n.try_into()
+            .unwrap_or_else(|_| panic!("the OCaml integer {n} does not fit in an i32"))
     }
 }
 

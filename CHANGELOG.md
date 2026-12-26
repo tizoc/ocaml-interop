@@ -43,6 +43,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `BoxRoot::try_call` doesn't create new roots for the arguments that are already rooted.
 - **Breaking**: Converting an `i64` into an `OCamlInt` panics if the value doesn't fit in the 63 bits of an OCaml `int`.
   Before, the result was another number. Use `OCaml::of_i64` to handle the error, or `OCamlInt64` for the whole range.
+- **Breaking**: Converting an `OCamlInt` into an `i32` panics if the value doesn't fit. Before, the result was another
+  number. Convert it into an `i64` to handle all the values.
 
 ### Removed
 
