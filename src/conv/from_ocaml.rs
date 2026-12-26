@@ -263,3 +263,14 @@ tuple_from_ocaml!(
     tuple_7: OCamlG => G,
     tuple_8: OCamlH => H,
     tuple_9: OCamlI => I);
+tuple_from_ocaml!(
+    fst: OCamlA => A,
+    snd: OCamlB => B,
+    tuple_3: OCamlC => C,
+    tuple_4: OCamlD => D,
+    tuple_5: OCamlE => E,
+    tuple_6: OCamlF => F,
+    tuple_7: OCamlG => G,
+    tuple_8: OCamlH => H,
+    tuple_9: OCamlI => I,
+    tuple_10: OCamlJ => J);

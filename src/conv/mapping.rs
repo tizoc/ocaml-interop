@@ -86,6 +86,7 @@ impl_bidirectional_mapping_for_tuple! { (A, B, C, D, E, F), (OCamlA, OCamlB, OCa
 impl_bidirectional_mapping_for_tuple! { (A, B, C, D, E, F, G), (OCamlA, OCamlB, OCamlC, OCamlD, OCamlE, OCamlF, OCamlG) }
 impl_bidirectional_mapping_for_tuple! { (A, B, C, D, E, F, G, H), (OCamlA, OCamlB, OCamlC, OCamlD, OCamlE, OCamlF, OCamlG, OCamlH) }
 impl_bidirectional_mapping_for_tuple! { (A, B, C, D, E, F, G, H, I), (OCamlA, OCamlB, OCamlC, OCamlD, OCamlE, OCamlF, OCamlG, OCamlH, OCamlI) }
+impl_bidirectional_mapping_for_tuple! { (A, B, C, D, E, F, G, H, I, J), (OCamlA, OCamlB, OCamlC, OCamlD, OCamlE, OCamlF, OCamlG, OCamlH, OCamlI, OCamlJ) }
 
 // --- DefaultOCamlMapping for Generic Types ---
 

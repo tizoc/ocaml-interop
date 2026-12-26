@@ -488,6 +488,17 @@ impl_tuple!(
     6: tuple_7 -> G,
     7: tuple_8 -> H,
     8: tuple_9 -> I);
+impl_tuple!(
+    0: fst -> A,
+    1: snd -> B,
+    2: tuple_3 -> C,
+    3: tuple_4 -> D,
+    4: tuple_5 -> E,
+    5: tuple_6 -> F,
+    6: tuple_7 -> G,
+    7: tuple_8 -> H,
+    8: tuple_9 -> I,
+    9: tuple_10 -> J);
 
 impl<A: bigarray::BigarrayElt> OCaml<'_, bigarray::Array1<A>> {
     /// Returns the number of items in `self`

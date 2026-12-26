@@ -349,6 +349,22 @@ fn test_field_names_of_struct_variants() {
     });
 }
 
+#[derive(ToOCaml, FromOCaml, Debug, PartialEq)]
+struct WithLongTuple {
+    values: (i64, i64, i64, i64, i64, i64, i64, i64, f64, String),
+}
+
+#[test]
+fn test_longest_tuple() {
+    let value = WithLongTuple {
+        values: (1, 2, 3, 4, 5, 6, 7, 8, 9.5, "ten".to_owned()),
+    };
+    with_domain_lock(|cr| {
+        let root: BoxRoot<WithLongTuple> = value.to_boxroot(cr);
+        assert_eq!(root.to_rust::<WithLongTuple>(cr), value);
+    });
+}
+
 mod generic_targets {
     use super::*;
     use std::marker::PhantomData;

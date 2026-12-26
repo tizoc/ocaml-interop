@@ -35,7 +35,7 @@
 
 OCaml tuples can be seamlessly converted to and from Rust tuples. The `ocaml-interop` crate
 provides implementations of [`ToOCaml<T>`](ToOCaml) and [`FromOCaml<T>`](FromOCaml) for tuples up to a certain arity
-(currently 9 elements), mapping OCaml's `*` types to Rust's `()` tuple types.
+(currently 10 elements), mapping OCaml's `*` types to Rust's `()` tuple types.
 
 **Key Concepts:**
 
