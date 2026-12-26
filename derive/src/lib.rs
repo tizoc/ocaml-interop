@@ -78,6 +78,22 @@ pub fn default_ocaml_mapping_derive(input: TokenStream) -> TokenStream {
         .into()
 }
 
+/// Derives `ToOCaml` for a Rust struct or enum, mapping it to an OCaml record, tuple, variant,
+/// or polymorphic variant.
+///
+/// Supported container attributes:
+/// - `#[ocaml(as_ = "OCamlType")]`: implement `ToOCaml<OCamlType>` instead of `ToOCaml<Self>`.
+/// - `#[ocaml(transparent)]`: for single-field tuple structs, use the same representation as the
+///   inner field (an OCaml type alias). The type has to derive `DefaultOCamlMapping` too, unless it has
+///   an `as_` attribute.
+/// - `#[ocaml(polymorphic_variant)]`: on enums, map variants to OCaml polymorphic variants.
+///
+/// Supported variant/field attributes:
+/// - `#[ocaml(as_ = "OCamlType")]`: on fields, override the OCaml type inferred from
+///   `DefaultOCamlMapping`.
+/// - `#[ocaml(tag = "...")]`: on variants of a polymorphic enum, override the OCaml tag name.
+///
+/// See Part 6 of the `ocaml-interop` user guide for details and examples.
 #[proc_macro_derive(ToOCaml, attributes(ocaml))]
 pub fn to_ocaml_derive(input: TokenStream) -> TokenStream {
     // Convert proc_macro::TokenStream to proc_macro2::TokenStream for internal use
@@ -87,6 +103,22 @@ pub fn to_ocaml_derive(input: TokenStream) -> TokenStream {
         .into() // Convert proc_macro2::TokenStream back to proc_macro::TokenStream
 }
 
+/// Derives `FromOCaml` for a Rust struct or enum, mapping it from an OCaml record, tuple, variant,
+/// or polymorphic variant.
+///
+/// Supported container attributes:
+/// - `#[ocaml(as_ = "OCamlType")]`: implement `FromOCaml<OCamlType>` instead of `FromOCaml<Self>`.
+/// - `#[ocaml(transparent)]`: for single-field tuple structs, use the same representation as the
+///   inner field (an OCaml type alias). The type has to derive `DefaultOCamlMapping` too, unless it has
+///   an `as_` attribute.
+/// - `#[ocaml(polymorphic_variant)]`: on enums, map from OCaml polymorphic variants.
+///
+/// Supported variant/field attributes:
+/// - `#[ocaml(as_ = "OCamlType")]`: on fields, override the OCaml type inferred from
+///   `DefaultOCamlMapping`.
+/// - `#[ocaml(tag = "...")]`: on variants of a polymorphic enum, override the OCaml tag name.
+///
+/// See Part 6 of the `ocaml-interop` user guide for details and examples.
 #[proc_macro_derive(FromOCaml, attributes(ocaml))]
 pub fn from_ocaml_derive(input: TokenStream) -> TokenStream {
     // Convert proc_macro::TokenStream to proc_macro2::TokenStream for internal use

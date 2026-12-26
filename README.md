@@ -130,9 +130,19 @@ print!("{}", root.render()?);
 The types are generated too. See the
 [guide](https://docs.rs/ocaml-interop/latest/ocaml_interop/user_guides/part8_binding_generation/).
 
+## Crates in this repository
+
+| Crate | Purpose |
+| :--- | :--- |
+| `ocaml-interop` | Core runtime handle, `OCaml<T>`, `BoxRoot<T>`, conversions, `ocaml!`, and re-exported derive/export macros. |
+| `ocaml-interop-derive` | Proc-macro crate providing `#[export]`, `signature!`, and derives (`ToOCaml`, `FromOCaml`, `DefaultOCamlMapping`, `OCamlDescriber`). |
+| `ocaml-interop-bindgen` | Generates OCaml type definitions and `external` declarations from Rust definitions. |
+| `ocaml-interop-dune-builder` | Helper for `build.rs` scripts that compile OCaml code with Dune and link it into Rust. |
+| `ocaml-interop-inspect` | Runtime inspection utilities for debugging raw OCaml values. |
+
 ## References and links
 
-- OCaml Manual: [Chapter 20  Interfacing C with OCaml](https://caml.inria.fr/pub/docs/manual-ocaml/intfc.html).
+- OCaml Manual: [Chapter 20  Interfacing C with OCaml](https://ocaml.org/manual/latest/intfc.html).
 - [Safely Mixing OCaml and Rust](https://docs.google.com/viewer?a=v&pid=sites&srcid=ZGVmYXVsdGRvbWFpbnxtbHdvcmtzaG9wcGV8Z3g6NDNmNDlmNTcxMDk1YTRmNg) paper by Stephen Dolan.
 - [Safely Mixing OCaml and Rust](https://www.youtube.com/watch?v=UXfcENNM_ts) talk by Stephen Dolan.
 - [CAMLroot: revisiting the OCaml FFI](https://arxiv.org/abs/1812.04905).

@@ -28,13 +28,13 @@ mod ocaml_api {
 
     ocaml! {
         // OCaml: val ml_greet : string -> unit
-        // Effective Rust signature generated:
-        //   pub fn ml_greet(cr: &mut OCamlRuntime, name: OCamlRef<String>);
+        // Accepts `cr: &mut OCamlRuntime` plus any `OCamlParam<_, String>` (e.g., `&str`, `String`, `&BoxRoot<String>`)
+        // Returns: `BoxRoot<()>`
         pub fn ml_greet(name: String);
 
         // OCaml: val ml_add_ints : int -> int -> int
-        // Effective Rust signature generated:
-        //   pub fn ml_add_ints(cr: &mut OCamlRuntime, a: OCamlRef<OCamlInt>, b: OCamlRef<OCamlInt>) -> BoxRoot<OCamlInt>;
+        // Accepts `cr: &mut OCamlRuntime` plus two `OCamlParam<_, OCamlInt>` arguments
+        // Returns: `BoxRoot<OCamlInt>`
         pub fn ml_add_ints(a: OCamlInt, b: OCamlInt) -> OCamlInt;
     }
 }

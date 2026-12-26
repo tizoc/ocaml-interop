@@ -1,12 +1,12 @@
-# Part 7: Build and Link Instructions
+## Part 7: Build and Link Instructions
 
 This section outlines how to prepare and build OCaml and Rust projects using `ocaml-interop`.
 
-## 7.1 OCaml Programs Calling Rust Code
+### 7.1 OCaml Programs Calling Rust Code
 
 This section details how to structure and build an OCaml executable that calls functions from a Rust library, leveraging Dune to manage the Rust compilation and linking. This approach is based on the patterns observed in project examples like `testing/ocaml-caller` and `docs/examples/*`.
 
-### 7.1.1 Project Structure Overview
+#### 7.1.1 Project Structure Overview
 
 A common layout involves an OCaml application and a Rust library, often as a subdirectory within the OCaml project or a related directory in a monorepo structure.
 
@@ -24,7 +24,7 @@ ocaml_project/
         └── lib.rs
 ```
 
-### 7.1.2 Rust Library Configuration (`rust_lib/Cargo.toml`)
+#### 7.1.2 Rust Library Configuration (`rust_lib/Cargo.toml`)
 
 The Rust library's `Cargo.toml` should specify `staticlib` and/or `cdylib` as crate types. The `name` of the package is crucial as it's used by Dune.
 
@@ -42,7 +42,7 @@ crate-type = ["staticlib", "cdylib"]
 ocaml-interop = { path = "../../.." } # Adjust path as needed
 ```
 
-### 7.1.3 Dune Configuration for Building Rust Code (`rust_lib/dune`)
+#### 7.1.3 Dune Configuration for Building Rust Code (`rust_lib/dune`)
 
 This Dune file, located within the Rust library's directory, instructs Dune on how to build the Rust static library using Cargo. It defines a rule to produce the static library (`.a` file) and, if needed, a shared library (`.so` or `.dylib`).
 
@@ -52,7 +52,7 @@ Key aspects:
 - It copies the compiled artifacts (`lib<name>.a`, `lib<name>.so`/`lib<name>.dylib`) to the current directory for Dune to find.
 - It defines an OCaml library stanza that wraps the foreign Rust archive.
 
-```dune
+```lisp
 ; ocaml_project/rust_lib/dune
 
 ; Rule to build the Rust library using Cargo
@@ -87,13 +87,13 @@ Key aspects:
 ```
 **Note on `Cargo.toml`**: The `(deps ... Cargo.toml)` line in the Dune rule refers to the `Cargo.toml` file located in the same directory as this `rust_lib/dune` file (i.e., `ocaml_project/rust_lib/Cargo.toml`). Ensure this `Cargo.toml` is correctly configured for your Rust library.
 
-### 7.1.4 Main OCaml Executable Configuration (`ocaml_project/dune`)
+#### 7.1.4 Main OCaml Executable Configuration (`ocaml_project/dune`)
 
 The Dune file for the main OCaml executable needs to:
 - Reference the OCaml library defined in `rust_lib/dune` (e.g., `my_rust_lib_crate`).
 - Include `threads`.
 
-```dune
+```lisp
 ; ocaml_project/dune
 (executable
  (name my_ocaml_app)
@@ -101,12 +101,12 @@ The Dune file for the main OCaml executable needs to:
  (libraries
   my_rust_lib_crate ; Refers to the (name ...) in rust_lib/dune
   threads
-  (* other ocaml dependencies *)
+  ; other ocaml dependencies
  )
 )
 ```
 
-### 7.1.5 Build Process
+#### 7.1.5 Build Process
 
 With this setup, Dune handles the entire build process:
 1. When `dune build` is invoked for the OCaml executable:
@@ -130,13 +130,13 @@ To run:
 ```
 This integrated approach simplifies the build process, as Dune manages the compilation and linking of both OCaml and Rust components.
 
-## 7.2 Rust Programs Calling OCaml Code
+### 7.2 Rust Programs Calling OCaml Code
 
-This section explains how to build Rust executables or libraries that call functions written in OCaml. It involves compiling the OCaml code into a static library, using a `build.rs` script in the Rust project to manage the OCaml compilation and linking, and correctly handling the OCaml runtime and FFI declarations.
+This section explains how to build Rust executables or libraries that call functions written in OCaml. It involves compiling the OCaml code into object files, archiving them into a static library in a Rust `build.rs` script, and linking them into the Rust program.
 
 We'll use the `ocaml-interop-dune-builder` crate to help with the Dune compilation step.
 
-### 7.2.1 Example Project Structure
+#### 7.2.1 Example Project Structure
 
 Consider a Rust project that wants to use an OCaml library:
 
@@ -152,19 +152,19 @@ my_rust_app/
     └── math_ops.ml      <-- OCaml implementation
 ```
 
-### 7.2.2 OCaml Library Preparation (`ocaml_math_lib/`)
+#### 7.2.2 OCaml Library Preparation (`ocaml_math_lib/`)
 
-The OCaml code needs to be compiled into a static library (`.a` file). Functions intended to be called from Rust should be registered with OCaml's `Callback` mechanism.
+The OCaml code is compiled into object (`.o`) files that `build.rs` archives into a static library. Functions intended to be called from Rust should be registered with OCaml's `Callback` mechanism.
 
-#### 7.2.2.1 `ocaml_math_lib/dune-project`
+##### 7.2.2.1 `ocaml_math_lib/dune-project`
 A minimal `dune-project` file:
-```dune
+```lisp
 (lang dune 3.7)
 ```
 
-#### 7.2.2.2 `ocaml_math_lib/dune`
+##### 7.2.2.2 `ocaml_math_lib/dune`
 This file defines how to build the OCaml object files.
-```dune
+```lisp
 ; ocaml_math_lib/dune
 
 (executables
@@ -185,7 +185,7 @@ let () =
   Callback.register "add_ints_ocaml" add_ints
 ```
 
-### 7.2.3 Rust `build.rs` Configuration
+#### 7.2.3 Rust `build.rs` Configuration
 
 The `build.rs` script in your Rust project (`my_rust_app/build.rs`) will use `ocaml-interop-dune-builder` to compile the OCaml library and then instruct Cargo how to link against it.
 
@@ -208,7 +208,6 @@ Now, the `my_rust_app/build.rs` script:
 ```rust,ignore
 // my_rust_app/build.rs
 use ocaml_interop_dune_builder::DuneBuilder;
-use std::env;
 
 fn main() {
     let ocaml_lib_source_dir = "ocaml_math_lib";
@@ -266,7 +265,7 @@ fn main() {
 }
 ```
 
-### 7.2.4 Building and Running
+#### 7.2.4 Building and Running
 
 With the above setup:
 1.  `cargo build` will:

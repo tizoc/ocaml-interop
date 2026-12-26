@@ -1,7 +1,7 @@
 ## Part 3: Exporting Rust Functions to OCaml
 
-The [`#[ocaml_interop::export]`](export) macro is the designated mechanism for rendering Rust code callable
-from OCaml.
+The [`#[ocaml_interop::export]`](export) macro exposes Rust functions so they can be called from
+OCaml.
 
 ### 3.1 The `#[ocaml_interop::export]` Macro
 
@@ -10,18 +10,23 @@ use ocaml_interop::{OCaml, OCamlRuntime, OCamlBytes, OCamlInt, ToOCaml};
 
 #[ocaml_interop::export]
 pub fn process_bytes(cr: &mut OCamlRuntime, data: OCaml<OCamlBytes>) -> OCaml<OCamlInt> {
-    let byte_slice: &[u8] = &data.to_rust::<Vec<u8>>();
-    let length = byte_slice.len() as i64;
+    let length = data.as_bytes().len() as i64;
     length.to_ocaml(cr)
 }
 ```
--   The macro generates an `extern "C"` function possessing the same identifier as the Rust
-    function.
--   It handles the necessary FFI boilerplate for argument and return value passing between OCaml
-    and Rust, ensuring type-safe exchange. It does not perform automatic data conversion;
-    instead, it provides safe Rust abstractions (like [`OCaml<T>`](OCaml) and [`BoxRoot<T>`](BoxRoot)) over OCaml values.
-    Explicit conversions (e.g., using [`.to_rust()`](OCaml::to_rust)) are performed by user code within the function.
--   The initial argument *must* be [`cr: &mut OCamlRuntime`](OCamlRuntime).
+-   The macro generates an `extern "C"` function with the same name as the Rust function.
+-   It handles argument and return marshalling using safe wrappers ([`OCaml<T>`](OCaml) and
+    [`BoxRoot<T>`](BoxRoot)), leaving conversions to Rust types explicit (e.g., via
+    [`.to_rust()`](OCaml::to_rust) or zero-copy methods like [`as_bytes`](OCaml::as_bytes)).
+-   **Requirements:** Exported functions must be `pub`, take `cr: &mut OCamlRuntime` (or
+    `cr: &OCamlRuntime` with `noalloc`) as their first argument, take at least one additional
+    argument (OCaml `external` functions always have at least one parameter—use `OCaml<()>` for
+    `unit`), and cannot be `async`, generic, variadic, or `extern "C-unwind"`.
+-   **Teardown in OCaml-driven programs:** `ocaml-interop` also exports an `ocaml_interop_teardown`
+    C function (`external teardown : unit -> unit = "ocaml_interop_teardown"`) that frees
+    `boxroot` pools. Calling it is optional for normal process exit, and should only be done after
+    all `BoxRoot` values have been dropped (for example, in a `Fun.protect ~finally:teardown` around
+    a test suite).
 
 ### 3.2 Argument Types and Rooting Considerations
 

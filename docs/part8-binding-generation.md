@@ -276,7 +276,7 @@ too, because `cargo build` creates both. In the directory of the crate:
 ```lisp
 (rule
  (targets libmy_rust_lib.a dllmy_rust_lib.so generated_bindings.ml)
- (deps (source_tree src) dune-Cargo.toml)
+ (deps (source_tree src) Cargo.toml)
  (action
   (no-infer
    (progn

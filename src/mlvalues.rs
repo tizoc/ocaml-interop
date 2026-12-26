@@ -39,7 +39,7 @@ pub struct OCamlUniformArray<A> {
     _marker: PhantomData<A>,
 }
 
-/// [`OCaml`]`<OCamlFloatArray<T>>` is a reference to an OCaml `floatarray`
+/// [`OCaml`]`<OCamlFloatArray>` is a reference to an OCaml `floatarray`
 /// which is an array containing `float`s in an unboxed form.
 pub struct OCamlFloatArray {}
 

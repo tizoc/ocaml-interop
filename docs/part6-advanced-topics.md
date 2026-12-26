@@ -29,7 +29,34 @@
 
 ### 6.3 Interacting with OCaml Closures
 
-[Content to be added later. This section will explain how to work with OCaml closures.]
+OCaml functions passed as arguments to Rust are represented as `OCaml<fn(A, ...) -> Ret>` or
+`BoxRoot<fn(A, ...) -> Ret>` (up to 7 parameters). To invoke a closure, root it as a `BoxRoot` and
+call `try_call`:
+
+```rust
+use ocaml_interop::{BoxRoot, OCaml, OCamlInt, OCamlRuntime, ToOCaml};
+
+#[ocaml_interop::export]
+pub fn apply_to_zero(
+    cr: &mut OCamlRuntime,
+    callback: BoxRoot<fn(OCamlInt) -> OCamlInt>,
+) -> OCaml<Result<OCamlInt, String>> {
+    let result: Result<i64, String> = callback
+        .try_call(cr, 0i64)
+        .map(|val| val.to_rust())
+        .map_err(|exn| exn.message().unwrap_or_else(|| "OCaml exception".to_owned()));
+    result.to_ocaml(cr)
+}
+```
+
+-   Arguments to `try_call` accept anything implementing [`OCamlParam`] (direct Rust values or
+    already-rooted [`OCamlRef`]/`&BoxRoot` values, without re-rooting values that are already
+    rooted).
+-   Unlike functions declared with [`ocaml!`], `try_call` catches OCaml exceptions and returns
+    `Result<OCaml<'_, Ret>, OCaml<'_, OCamlException>>`.
+-   If an exported Rust function *returns* an OCaml closure, wrap the closure type in a
+    `#[ocaml(transparent)]` newtype so OCaml does not merge the closure's parameters into the
+    `external` arity (see [Part 8](crate::user_guides::part8_binding_generation)).
 
 ### 6.4 Tuples
 
@@ -131,14 +158,16 @@ between Rust enums and OCaml variants.
 *   **Rust Enum Definition:** Define a Rust enum where each variant mirrors an
     OCaml constructor.
     *   OCaml constructors without arguments (e.g., `| Nothing`) map to Rust
-        enum variants without fields (e.g., `Nothing`).
+        unit variants (e.g., `Nothing`).
     *   OCaml constructors with a single argument (e.g., `| IntVal of int`)
-        map to Rust enum variants with a single field (e.g., `IntVal(i64)`).
-        Note that OCaml `int` is typically represented as `i64` in Rust fields.
-    *   OCaml constructors with multiple arguments, often represented as a
-        tuple in OCaml (e.g., `| PairVal of string * int`), map to Rust enum
-        variants with corresponding fields, often a tuple (e.g.,
-        `PairVal(String, i64)`).
+        map to single-field tuple variants (e.g., `IntVal(#[ocaml(as_ = "OCamlInt")] i64)`—note
+        that without `as_ = "OCamlInt"`, `i64` defaults to OCaml `int64`).
+    *   OCaml constructors with multiple arguments (e.g., `| PairVal of string * int`)
+        map to multi-field tuple variants (e.g.,
+        `PairVal(String, #[ocaml(as_ = "OCamlInt")] i64)`).
+    *   OCaml constructors with inline records (e.g., `| Rect of { w : float; h : float }`)
+        map to struct variants (e.g., `Rect { w: f64, h: f64 }`). Inline records in OCaml
+        constructors never use the flat-float-record layout; their float fields are always boxed.
 
 *   **Order is Crucial:** The most critical aspect when mapping OCaml variants
     is that **the order of variants in your Rust enum definition
@@ -265,16 +294,89 @@ for flexible data modeling and interoperability scenarios.
 
 For a complete buildable example demonstrating OCaml-Rust polymorphic variant interoperability, please see the `docs/examples/polymorphic_variants/` directory.
 
-### 6.8 Bigarrays (Placeholder)
+### 6.8 Opaque Rust Values (`DynBox<T>`)
 
-[Content to be added later. This section will explain how to work with OCaml Bigarrays for
-efficient numerical data exchange.]
+[`DynBox<T>`](DynBox) wraps an arbitrary Rust value inside an OCaml custom block whose finalizer
+drops the Rust value when the OCaml GC collects it.
 
-### 6.9 Threading Considerations (Placeholder)
+```rust
+use std::borrow::Borrow;
+use std::sync::Mutex;
+use ocaml_interop::{DynBox, OCaml, OCamlInt, OCamlRuntime, ToOCaml};
 
-[Content to be added later. This section will discuss best practices for using `ocaml-interop`
-in a multi-threaded OCaml 5 environment with domains.]
+pub struct Counter(Mutex<i64>);
 
-### 6.10 The `noalloc` Attribute In-Depth (Placeholder)
+#[ocaml_interop::export]
+pub fn make_counter(cr: &mut OCamlRuntime, initial: OCaml<OCamlInt>) -> OCaml<DynBox<Counter>> {
+    OCaml::box_value(cr, Counter(Mutex::new(initial.to_rust())))
+}
 
-[Content to be added later. This section will cover advanced details, restrictions, and best practices for the `noalloc` attribute.]
+#[ocaml_interop::export]
+pub fn inc_counter(cr: &mut OCamlRuntime, counter: OCaml<DynBox<Counter>>) -> OCaml<OCamlInt> {
+    let next = {
+        let counter: &Counter = counter.borrow();
+        let mut guard = counter.0.lock().unwrap();
+        *guard += 1;
+        *guard
+    };
+    next.to_ocaml(cr)
+}
+```
+
+-   `T` must be `Send + Sync + 'static`, because OCaml 5 can share the value across domains and
+    run its finalizer on any domain. Use `Mutex` or `RwLock` for interior mutability instead of
+    `RefCell`.
+-   Access the wrapped value via [`Borrow<T>`](std::borrow::Borrow) (`counter.borrow()`).
+
+### 6.9 Bigarrays
+
+One-dimensional C-layout OCaml bigarrays (`Bigarray.Array1.t`) are represented by
+[`bigarray::Array1<T>`](bigarray::Array1) for any element type implementing
+[`bigarray::BigarrayElt`](bigarray::BigarrayElt) (`f32`, `f64`, `i8`, `u8`, `i16`, `u16`, `i32`,
+`i64`, and `isize` for OCaml `nativeint`). Rust `char` is intentionally not implemented because it
+is 4 bytes while OCaml's `char` is 1 byte—use `u8` instead.
+
+```rust
+use ocaml_interop::{bigarray::Array1, OCaml, OCamlRuntime, ToOCaml};
+
+#[ocaml_interop::export]
+pub fn scale_floats(cr: &mut OCamlRuntime, arr: OCaml<Array1<f64>>, factor: f64) -> OCaml<Array1<f64>> {
+    let scaled: Vec<f64> = arr.as_slice().iter().map(|x| x * factor).collect();
+    scaled.as_slice().to_ocaml(cr)
+}
+```
+
+-   `arr.as_slice()` returns a zero-copy `&[T]` tied to the `'gc` lifetime of `arr`, so Rust's
+    borrow checker prevents keeping the slice alive across OCaml allocations.
+-   `as_slice()` returns `&[]` for empty bigarrays (even if their underlying data pointer is null)
+    and panics if the data pointer is not aligned for `T` (which can occur with `Unix.map_file` at
+    an unaligned offset).
+
+### 6.10 Threading and OCaml 5 Domains
+
+-   **Thread affinity:** [`OCamlRuntime`], [`OCamlRuntimeStartupGuard`], and [`BoxRoot<T>`](BoxRoot)
+    are all `!Send` and `!Sync`. Keep rooted values on the thread/domain that owns them, or convert
+    them to plain Rust data before sending across threads.
+-   **Releasing the domain lock:** When an exported Rust function performs blocking I/O or heavy
+    pure-Rust computation, wrap that work in
+    [`cr.releasing_runtime(|| ...)`](OCamlRuntime::releasing_runtime) so other OCaml threads and
+    domains can run concurrently:
+
+    ```rust
+    use std::{thread, time::Duration};
+    use ocaml_interop::{OCaml, OCamlInt, OCamlRuntime};
+
+    #[ocaml_interop::export]
+    pub fn sleep_ms(cr: &mut OCamlRuntime, millis: OCaml<OCamlInt>) {
+        let millis: i64 = millis.to_rust();
+        cr.releasing_runtime(|| thread::sleep(Duration::from_millis(millis as u64)));
+    }
+    ```
+
+    Because `releasing_runtime` borrows `cr` mutably, Rust's borrow checker ensures no unrooted
+    `OCaml<'gc, T>` value is used inside the closure.
+-   **Calling OCaml from Rust-spawned threads:** A thread spawned in Rust can enter OCaml using
+    [`OCamlRuntime::with_domain_lock`](OCamlRuntime::with_domain_lock), which registers the thread
+    with the OCaml runtime automatically (ensure the OCaml project links `threads`/`threads.posix`,
+    as shown in [Part 7](crate::user_guides::part7_build_and_link_instructions)). Do not call
+    `with_domain_lock` on a thread that already holds the lock—it will panic instead of deadlocking.

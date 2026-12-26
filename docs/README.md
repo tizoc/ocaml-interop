@@ -44,8 +44,9 @@ Function Interface (FFI) calls and progressing to more advanced concepts.
   - 6.5 Records
   - 6.6 Variants and Enums
   - 6.7 Polymorphic Variants
-  - 6.8 Bigarrays (Placeholder)
-  - 6.9 Threading Considerations (Placeholder)
+  - 6.8 Opaque Rust Values (`DynBox<T>`)
+  - 6.9 Bigarrays
+  - 6.10 Threading and OCaml 5 Domains
 - [Part 7: Build and Link Instructions](user_guides::part7_build_and_link_instructions)
   - 7.1 OCaml Programs Calling Rust Code
   - 7.2 Rust Programs Calling OCaml Code
@@ -61,7 +62,7 @@ Function Interface (FFI) calls and progressing to more advanced concepts.
 
 ### References and Further Reading
 
-- OCaml Manual: [Chapter 20 Interfacing C with OCaml](https://v2.ocaml.org/manual/intfc.html)
+- OCaml Manual: [Chapter 20 Interfacing C with OCaml](https://ocaml.org/manual/latest/intfc.html)
 - [Safely Mixing OCaml and Rust](https://docs.google.com/viewer?a=v&pid=sites&srcid=ZGVmYXVsdGRvbWFpbnxtbHdvcmtzaG9wcGV8Z3g6NDNmNDlmNTcxMDk1YTRmNg)
   paper by Stephen Dolan.
 - [Safely Mixing OCaml and Rust](https://www.youtube.com/watch?v=UXfcENNM_ts) talk by Stephen Dolan.

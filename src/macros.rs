@@ -11,7 +11,8 @@ use crate::*;
 /// Visibility and return value type can be omitted. The return type defaults to `()` when omitted.
 ///
 /// When invoking one of these functions, the first argument must be a `&mut `[`OCamlRuntime`],
-/// and the remaining arguments [`OCamlRef`]`<ArgT>`.
+/// and each remaining argument can be either an [`OCamlRef`]`<ArgT>` (e.g., `&boxroot`) or any
+/// Rust value that implements [`ToOCaml`]`<ArgT>` (via [`OCamlParam`]).
 ///
 /// The return value is a [`BoxRoot`]`<RetType>`.
 ///
@@ -25,8 +26,8 @@ use crate::*;
 /// # use ocaml_interop::*;
 /// # struct MyRecord {};
 /// ocaml! {
-///     // Declares `print_endline`, with a single `String` (`OCamlRef<String>` when invoked)
-///     // argument and `BoxRoot<()>` return type (default when omitted).
+///     // Declares `print_endline`, accepting a Rust string or `OCamlRef<String>` and returning
+///     // `BoxRoot<()>` (default when omitted).
 ///     pub fn print_endline(s: String);
 ///
 ///     // Declares `bytes_concat`, with two arguments, an OCaml `bytes` separator,
