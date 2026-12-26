@@ -21,6 +21,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
     * `#[derive(OCamlDescriber)]` - Automatically generates `OCamlDescriber` trait implementations for type name description.
 - **Default type mappings**: `DefaultOCamlMapping` and `DefaultRustMapping` traits for automatic type inference in derive macros.
 - **Flexible function parameters**: OCaml functions can now accept both `OCamlRef` arguments and convertible Rust values.
+- Tuples of 10 elements can be converted from OCaml. Before, they could only be converted to OCaml.
 
 ### Changed
 
@@ -51,8 +52,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   the lock, and instead of crashing when the OCaml runtime is not running.
 - **Breaking**: `char` can't be used as the element type of a bigarray anymore. It is bigger than an OCaml `char`,
   so the conversion from Rust wrote out of bounds. Use `u8` instead.
-- Conversion into slices of empty bigarrays that don't have data, and of bigarrays with data that is not aligned
-  (this one panics). Both are possible with `Unix.map_file`.
+- Undefined behavior when converting some bigarrays into slices. Empty bigarrays without a data pointer result in an
+  empty slice, and bigarrays with unaligned data cause a panic. `Unix.map_file` can return both.
 - **Breaking**: `OCaml::box_value` only accepts values that are `Send` and `Sync`, because OCaml can use and drop
   them from any domain. Replace `RefCell` by `Mutex` or `RwLock` in the types that don't fulfill this.
 - Functions declared with `ocaml!` can be called if they are registered after a call that failed because they were
