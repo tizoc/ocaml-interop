@@ -1,6 +1,12 @@
 (rule
  (targets librecords_rust_lib.a dllrecords_rust_lib.so)
- (deps (source_tree src) dune-Cargo.toml)
+ (deps
+  (source_tree src)
+  dune-Cargo.toml
+  ; dune can't see that cargo builds these too
+  (source_tree ../../../../src)
+  (source_tree ../../../../derive)
+  ../../../../Cargo.toml)
  (action
   (no-infer
    (progn
