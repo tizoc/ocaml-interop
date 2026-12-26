@@ -64,14 +64,9 @@ fn test_simple_function_no_args_no_return() {
             }));
             match result {
                 Ok(value) => value,
-                Err(panic_payload) => {
-                    unsafe {
-                        ::ocaml_interop::internal::process_panic_payload_and_raise_ocaml_exception(panic_payload);
-                        ::std::unreachable!(
-                            "process_panic_payload_and_raise_ocaml_exception should not return"
-                        );
-                    }
-                }
+                Err(panic_payload) => unsafe {
+                    ::ocaml_interop::internal::process_panic_payload_and_raise_ocaml_exception(panic_payload)
+                },
             }
         }
     };
@@ -112,14 +107,9 @@ fn test_f64_arg_and_return() {
             }));
             match result {
                 Ok(value) => value,
-                Err(panic_payload) => {
-                    unsafe {
-                        ::ocaml_interop::internal::process_panic_payload_and_raise_ocaml_exception(panic_payload);
-                        ::std::unreachable!(
-                            "process_panic_payload_and_raise_ocaml_exception should not return"
-                        );
-                    }
-                }
+                Err(panic_payload) => unsafe {
+                    ::ocaml_interop::internal::process_panic_payload_and_raise_ocaml_exception(panic_payload)
+                },
             }
         }
     };
@@ -208,14 +198,9 @@ fn test_ocaml_string_arg_and_return() {
             }));
             match result {
                 Ok(value) => value,
-                Err(panic_payload) => {
-                    unsafe {
-                        ::ocaml_interop::internal::process_panic_payload_and_raise_ocaml_exception(panic_payload);
-                        ::std::unreachable!(
-                            "process_panic_payload_and_raise_ocaml_exception should not return"
-                        );
-                    }
-                }
+                Err(panic_payload) => unsafe {
+                    ::ocaml_interop::internal::process_panic_payload_and_raise_ocaml_exception(panic_payload)
+                },
             }
         }
     };
@@ -261,14 +246,9 @@ fn test_boxroot_ocaml_string_arg() {
             }));
             match result {
                 Ok(value) => value,
-                Err(panic_payload) => {
-                    unsafe {
-                        ::ocaml_interop::internal::process_panic_payload_and_raise_ocaml_exception(panic_payload);
-                        ::std::unreachable!(
-                            "process_panic_payload_and_raise_ocaml_exception should not return"
-                        );
-                    }
-                }
+                Err(panic_payload) => unsafe {
+                    ::ocaml_interop::internal::process_panic_payload_and_raise_ocaml_exception(panic_payload)
+                },
             }
         }
     };
@@ -347,14 +327,9 @@ fn test_bytecode_attribute_simple() {
             }));
             match result {
                 Ok(value) => value,
-                Err(panic_payload) => {
-                    unsafe {
-                        ::ocaml_interop::internal::process_panic_payload_and_raise_ocaml_exception(panic_payload);
-                        ::std::unreachable!(
-                            "process_panic_payload_and_raise_ocaml_exception should not return"
-                        );
-                    }
-                }
+                Err(panic_payload) => unsafe {
+                    ::ocaml_interop::internal::process_panic_payload_and_raise_ocaml_exception(panic_payload)
+                },
             }
         }
     };
@@ -423,14 +398,9 @@ fn test_bytecode_attribute_with_int_arg_and_return() {
             }));
             match result {
                 Ok(value) => value,
-                Err(panic_payload) => {
-                    unsafe {
-                        ::ocaml_interop::internal::process_panic_payload_and_raise_ocaml_exception(panic_payload);
-                        ::std::unreachable!(
-                            "process_panic_payload_and_raise_ocaml_exception should not return"
-                        );
-                    }
-                }
+                Err(panic_payload) => unsafe {
+                    ::ocaml_interop::internal::process_panic_payload_and_raise_ocaml_exception(panic_payload)
+                },
             }
         }
     };
@@ -530,14 +500,9 @@ fn test_multiple_args_mixed_types() {
             }));
             match result {
                 Ok(value) => value,
-                Err(panic_payload) => {
-                    unsafe {
-                        ::ocaml_interop::internal::process_panic_payload_and_raise_ocaml_exception(panic_payload);
-                        ::std::unreachable!(
-                            "process_panic_payload_and_raise_ocaml_exception should not return"
-                        );
-                    }
-                }
+                Err(panic_payload) => unsafe {
+                    ::ocaml_interop::internal::process_panic_payload_and_raise_ocaml_exception(panic_payload)
+                },
             }
         }
     };
@@ -599,14 +564,9 @@ fn test_complex_ocaml_types_list_option() {
             }));
             match result {
                 Ok(value) => value,
-                Err(panic_payload) => {
-                    unsafe {
-                        ::ocaml_interop::internal::process_panic_payload_and_raise_ocaml_exception(panic_payload);
-                        ::std::unreachable!(
-                            "process_panic_payload_and_raise_ocaml_exception should not return"
-                        );
-                    }
-                }
+                Err(panic_payload) => unsafe {
+                    ::ocaml_interop::internal::process_panic_payload_and_raise_ocaml_exception(panic_payload)
+                },
             }
         }
     };
@@ -668,14 +628,9 @@ fn test_fully_qualified_paths_args_and_return() {
             }));
             match result {
                 Ok(value) => value,
-                Err(panic_payload) => {
-                    unsafe {
-                        ::ocaml_interop::internal::process_panic_payload_and_raise_ocaml_exception(panic_payload);
-                        ::std::unreachable!(
-                            "process_panic_payload_and_raise_ocaml_exception should not return"
-                        );
-                    }
-                }
+                Err(panic_payload) => unsafe {
+                    ::ocaml_interop::internal::process_panic_payload_and_raise_ocaml_exception(panic_payload)
+                },
             }
         }
     };
@@ -899,14 +854,9 @@ fn test_i64_arg_and_return() {
             }));
             match result {
                 Ok(value) => value,
-                Err(panic_payload) => {
-                    unsafe {
-                        ::ocaml_interop::internal::process_panic_payload_and_raise_ocaml_exception(panic_payload);
-                        ::std::unreachable!(
-                            "process_panic_payload_and_raise_ocaml_exception should not return"
-                        );
-                    }
-                }
+                Err(panic_payload) => unsafe {
+                    ::ocaml_interop::internal::process_panic_payload_and_raise_ocaml_exception(panic_payload)
+                },
             }
         }
     };
@@ -948,14 +898,9 @@ fn test_bool_arg_and_return() {
             }));
             match result {
                 Ok(value) => value,
-                Err(panic_payload) => {
-                    unsafe {
-                        ::ocaml_interop::internal::process_panic_payload_and_raise_ocaml_exception(panic_payload);
-                        ::std::unreachable!(
-                            "process_panic_payload_and_raise_ocaml_exception should not return"
-                        );
-                    }
-                }
+                Err(panic_payload) => unsafe {
+                    ::ocaml_interop::internal::process_panic_payload_and_raise_ocaml_exception(panic_payload)
+                },
             }
         }
     };
@@ -1015,14 +960,9 @@ fn test_bytecode_all_primitives_args_and_return() {
             }));
             match result {
                 Ok(value) => value,
-                Err(panic_payload) => {
-                    unsafe {
-                        ::ocaml_interop::internal::process_panic_payload_and_raise_ocaml_exception(panic_payload);
-                        ::std::unreachable!(
-                            "process_panic_payload_and_raise_ocaml_exception should not return"
-                        );
-                    }
-                }
+                Err(panic_payload) => unsafe {
+                    ::ocaml_interop::internal::process_panic_payload_and_raise_ocaml_exception(panic_payload)
+                },
             }
         }
     };

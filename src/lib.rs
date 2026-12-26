@@ -376,7 +376,7 @@ pub mod internal {
     /// destructors of what is in the stack. No Rust frame that owns something can be in between.
     pub unsafe fn process_panic_payload_and_raise_ocaml_exception(
         panic_payload: Box<dyn ::std::any::Any + Send>,
-    ) {
+    ) -> ! {
         let msg: Cow<'static, str> = match panic_payload.downcast::<String>() {
             Ok(msg) => Cow::Owned(*msg),
             Err(panic_payload) => match panic_payload.downcast_ref::<&'static str>() {
@@ -397,7 +397,7 @@ pub mod internal {
         }
 
         // Neither of those functions return
-        std::process::abort();
+        std::process::abort()
     }
 }
 
