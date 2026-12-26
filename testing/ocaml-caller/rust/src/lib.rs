@@ -318,3 +318,60 @@ pub fn rust_panic_while_releasing_lock(
         }
     });
 }
+
+// Exports with bytecode stubs, used by bytecode_stubs.ml
+
+#[ocaml_interop::export(bytecode = "rust_twice_untagged_byte")]
+pub fn rust_twice_untagged(_cr: &mut OCamlRuntime, num: isize) -> isize {
+    num * 2
+}
+
+#[ocaml_interop::export(noalloc, bytecode = "rust_negate_byte")]
+pub fn rust_negate(_cr: &OCamlRuntime, b: bool) -> bool {
+    !b
+}
+
+#[ocaml_interop::export(bytecode = "rust_half_byte")]
+pub fn rust_half(_cr: &mut OCamlRuntime, num: f64) -> f64 {
+    num / 2.0
+}
+
+#[ocaml_interop::export(bytecode = "rust_concat_byte")]
+pub fn rust_concat(cr: &mut OCamlRuntime, a: OCaml<String>, b: BoxRoot<String>) -> OCaml<String> {
+    let a: String = a.to_rust();
+    let b: String = b.to_rust(cr);
+    (a + &b).to_ocaml(cr)
+}
+
+#[ocaml_interop::export(bytecode = "rust_show_5_byte")]
+pub fn rust_show_5(
+    cr: &mut OCamlRuntime,
+    a: bool,
+    b: f64,
+    c: i64,
+    d: i32,
+    e: OCaml<String>,
+) -> OCaml<String> {
+    let e: String = e.to_rust();
+    format!("{a} {b} {c} {d} {e}").to_ocaml(cr)
+}
+
+#[ocaml_interop::export(bytecode = "rust_show_6_byte")]
+pub fn rust_show_6(
+    cr: &mut OCamlRuntime,
+    a: bool,
+    b: f64,
+    c: i64,
+    d: i32,
+    e: OCaml<String>,
+    f: isize,
+) -> OCaml<String> {
+    let e: String = e.to_rust();
+    format!("{a} {b} {c} {d} {e} {f}").to_ocaml(cr)
+}
+
+#[ocaml_interop::export(bytecode = "rust_panic_with_byte")]
+pub fn rust_panic_with(_cr: &mut OCamlRuntime, message: OCaml<String>) {
+    let message: String = message.to_rust();
+    panic!("{message}");
+}

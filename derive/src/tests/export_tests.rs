@@ -262,21 +262,8 @@ fn test_bytecode_attribute_simple() {
 
     let expected_bytecode_part = quote! {
         #[no_mangle]
-        pub extern "C" fn test_fn_byte(argv: *mut ::ocaml_interop::RawOCaml, argn: ::std::os::raw::c_int) -> ::ocaml_interop::RawOCaml {
-            #[allow(clippy::not_unsafe_ptr_arg_deref)]
-            let __ocaml_interop_arg_0 = unsafe { ::core::ptr::read(argv.add(0usize)) };
-            let _unused = __ocaml_interop_arg_0;
-            if cfg!(debug_assertions) {
-                if (argn as usize) != 1usize {
-                    panic!(
-                        "Bytecode function '{}' called with incorrect number of arguments: expected {}, got {}.",
-                        stringify!(test_fn_byte),
-                        1usize,
-                        argn
-                    );
-                }
-            }
-            let result = test_fn(_unused);
+        pub extern "C" fn test_fn_byte(__ocaml_interop_arg_0: ::ocaml_interop::RawOCaml) -> ::ocaml_interop::RawOCaml {
+            let result = test_fn(__ocaml_interop_arg_0);
             result
         }
     };
@@ -335,21 +322,8 @@ fn test_bytecode_attribute_with_int_arg_and_return() {
 
     let expected_bytecode_part = quote! {
         #[no_mangle]
-        pub extern "C" fn add_one_byte(argv: *mut ::ocaml_interop::RawOCaml, argn: ::std::os::raw::c_int) -> ::ocaml_interop::RawOCaml {
-            #[allow(clippy::not_unsafe_ptr_arg_deref)]
-            let __ocaml_interop_arg_0 = unsafe { ::core::ptr::read(argv.add(0usize)) };
-            let num = __ocaml_interop_arg_0;
-            if cfg!(debug_assertions) {
-                if (argn as usize) != 1usize {
-                    panic!(
-                        "Bytecode function '{}' called with incorrect number of arguments: expected {}, got {}.",
-                        stringify!(add_one_byte),
-                        1usize,
-                        argn
-                    );
-                }
-            }
-            let result = add_one(num);
+        pub extern "C" fn add_one_byte(__ocaml_interop_arg_0: ::ocaml_interop::RawOCaml) -> ::ocaml_interop::RawOCaml {
+            let result = add_one(__ocaml_interop_arg_0);
             result
         }
     };
@@ -839,25 +813,6 @@ fn test_bytecode_all_primitives_args_and_return() {
             argv: *mut ::ocaml_interop::RawOCaml,
             argn: ::std::os::raw::c_int
         ) -> ::ocaml_interop::RawOCaml {
-            #[allow(clippy::not_unsafe_ptr_arg_deref)]
-            let __ocaml_interop_arg_0 = unsafe { ::core::ptr::read(argv.add(0usize)) };
-            let arg_i64 = ::ocaml_interop::internal::int64_val(__ocaml_interop_arg_0);
-            #[allow(clippy::not_unsafe_ptr_arg_deref)]
-            let __ocaml_interop_arg_1 = unsafe { ::core::ptr::read(argv.add(1usize)) };
-            let arg_f64 = ::ocaml_interop::internal::float_val(__ocaml_interop_arg_1);
-            #[allow(clippy::not_unsafe_ptr_arg_deref)]
-            let __ocaml_interop_arg_2 = unsafe { ::core::ptr::read(argv.add(2usize)) };
-            let arg_bool = ::ocaml_interop::internal::bool_val(__ocaml_interop_arg_2);
-            #[allow(clippy::not_unsafe_ptr_arg_deref)]
-            let __ocaml_interop_arg_3 = unsafe { ::core::ptr::read(argv.add(3usize)) };
-            let arg_isize = ::ocaml_interop::internal::int_val(__ocaml_interop_arg_3);
-            #[allow(clippy::not_unsafe_ptr_arg_deref)]
-            let __ocaml_interop_arg_4 = unsafe { ::core::ptr::read(argv.add(4usize)) };
-            let arg_i32 = ::ocaml_interop::internal::int32_val(__ocaml_interop_arg_4);
-            #[allow(clippy::not_unsafe_ptr_arg_deref)]
-            let __ocaml_interop_arg_5 = unsafe { ::core::ptr::read(argv.add(5usize)) };
-            let arg_ocaml_int = __ocaml_interop_arg_5;
-
             if cfg!(debug_assertions) {
                 if (argn as usize) != 6usize {
                     panic!(
@@ -868,7 +823,26 @@ fn test_bytecode_all_primitives_args_and_return() {
                     );
                 }
             }
-            let result = process_all_primitives(arg_i64, arg_f64, arg_bool, arg_isize, arg_i32, arg_ocaml_int);
+            #[allow(clippy::not_unsafe_ptr_arg_deref)]
+            let __ocaml_interop_arg_0 = unsafe { ::core::ptr::read(argv.add(0usize)) };
+            #[allow(clippy::not_unsafe_ptr_arg_deref)]
+            let __ocaml_interop_arg_1 = unsafe { ::core::ptr::read(argv.add(1usize)) };
+            #[allow(clippy::not_unsafe_ptr_arg_deref)]
+            let __ocaml_interop_arg_2 = unsafe { ::core::ptr::read(argv.add(2usize)) };
+            #[allow(clippy::not_unsafe_ptr_arg_deref)]
+            let __ocaml_interop_arg_3 = unsafe { ::core::ptr::read(argv.add(3usize)) };
+            #[allow(clippy::not_unsafe_ptr_arg_deref)]
+            let __ocaml_interop_arg_4 = unsafe { ::core::ptr::read(argv.add(4usize)) };
+            #[allow(clippy::not_unsafe_ptr_arg_deref)]
+            let __ocaml_interop_arg_5 = unsafe { ::core::ptr::read(argv.add(5usize)) };
+            let result = process_all_primitives(
+                ::ocaml_interop::internal::int64_val(__ocaml_interop_arg_0),
+                ::ocaml_interop::internal::float_val(__ocaml_interop_arg_1),
+                ::ocaml_interop::internal::bool_val(__ocaml_interop_arg_2),
+                ::ocaml_interop::internal::int_val(__ocaml_interop_arg_3),
+                ::ocaml_interop::internal::int32_val(__ocaml_interop_arg_4),
+                __ocaml_interop_arg_5
+            );
             ::ocaml_interop::internal::alloc_int64(result)
         }
     };
@@ -887,4 +861,22 @@ fn test_bytecode_all_primitives_args_and_return() {
     let actual_expansion = actual_expansion_result.unwrap();
 
     assert_eq!(actual_expansion.to_string(), expected_expansion.to_string());
+}
+
+#[test]
+fn test_bytecode_up_to_5_args_are_passed_directly() {
+    for arg_count in 1..=7 {
+        let args = (0..arg_count).map(|i| quote::format_ident!("arg{i}"));
+        let input_function = quote! {
+            pub fn sum(_cr: &mut OCamlRuntime, #(#args: isize),*) -> isize { 0 }
+        };
+        let expansion = export_internal_logic(quote! { bytecode = "sum_byte" }, input_function)
+            .unwrap()
+            .to_string();
+        assert_eq!(
+            expansion.contains("argv"),
+            arg_count > 5,
+            "{arg_count} args"
+        );
+    }
 }
