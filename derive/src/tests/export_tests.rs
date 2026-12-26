@@ -19,7 +19,8 @@ fn test_simple_function_no_args_no_return() {
         #[no_mangle]
         pub extern "C" fn simple_test_fn(_unused: ::ocaml_interop::RawOCaml) -> ::ocaml_interop::RawOCaml {
             let result = ::std::panic::catch_unwind(::std::panic::AssertUnwindSafe(|| {
-                let cr : &mut OCamlRuntime = unsafe { ::ocaml_interop::internal::recover_runtime_handle_mut() };
+                let mut __ocaml_interop_runtime = unsafe { ::ocaml_interop::internal::local_runtime_handle() };
+                let cr : &mut OCamlRuntime = &mut __ocaml_interop_runtime;
                 let _unused: OCaml<()> = unsafe { ::ocaml_interop::OCaml::<()>::new(cr, _unused) };
                 {
                     println!("Test");
@@ -64,7 +65,8 @@ fn test_f64_arg_and_return() {
         #[no_mangle]
         pub extern "C" fn multiply_by_two(num: f64) -> f64 {
             let result = ::std::panic::catch_unwind(::std::panic::AssertUnwindSafe(|| {
-                let cr : &mut OCamlRuntime = unsafe { ::ocaml_interop::internal::recover_runtime_handle_mut() };
+                let mut __ocaml_interop_runtime = unsafe { ::ocaml_interop::internal::local_runtime_handle() };
+                let cr : &mut OCamlRuntime = &mut __ocaml_interop_runtime;
                 let result_from_body: f64 = {
                     num * 2.0
                 };
@@ -110,7 +112,8 @@ fn test_ocaml_string_arg_and_return() {
         #[no_mangle]
         pub extern "C" fn greet(name: ::ocaml_interop::RawOCaml) -> ::ocaml_interop::RawOCaml {
             let result = ::std::panic::catch_unwind(::std::panic::AssertUnwindSafe(|| {
-                let cr : &mut OCamlRuntime = unsafe { ::ocaml_interop::internal::recover_runtime_handle_mut() };
+                let mut __ocaml_interop_runtime = unsafe { ::ocaml_interop::internal::local_runtime_handle() };
+                let cr : &mut OCamlRuntime = &mut __ocaml_interop_runtime;
                 let name: OCaml<String> = unsafe { ::ocaml_interop::OCaml::<String>::new(cr, name) };
                 let result_from_body: OCaml<String> = {
                     let rust_name: String = name.to_rust();
@@ -158,7 +161,8 @@ fn test_boxroot_ocaml_string_arg() {
         #[no_mangle]
         pub extern "C" fn get_string_len(s: ::ocaml_interop::RawOCaml) -> ::ocaml_interop::RawOCaml {
             let result = ::std::panic::catch_unwind(::std::panic::AssertUnwindSafe(|| {
-                let cr : &mut OCamlRuntime = unsafe { ::ocaml_interop::internal::recover_runtime_handle_mut() };
+                let mut __ocaml_interop_runtime = unsafe { ::ocaml_interop::internal::local_runtime_handle() };
+                let cr : &mut OCamlRuntime = &mut __ocaml_interop_runtime;
                 let s: BoxRoot<String> = ::ocaml_interop::BoxRoot::new(unsafe {
                     ::ocaml_interop::OCaml::<String>::new(cr, s)
                 });
@@ -206,7 +210,8 @@ fn test_no_panic_catch_attribute() {
     let expected_expansion = quote! {
         #[no_mangle]
         pub extern "C" fn function_that_might_panic(_unused: ::ocaml_interop::RawOCaml) -> ::ocaml_interop::RawOCaml {
-            let cr : &mut OCamlRuntime = unsafe { ::ocaml_interop::internal::recover_runtime_handle_mut() };
+            let mut __ocaml_interop_runtime = unsafe { ::ocaml_interop::internal::local_runtime_handle() };
+            let cr : &mut OCamlRuntime = &mut __ocaml_interop_runtime;
             let _unused: OCaml<()> = unsafe { ::ocaml_interop::OCaml::<()>::new(cr, _unused) };
             {
                 println!("Potentially panicking function");
@@ -239,7 +244,8 @@ fn test_bytecode_attribute_simple() {
         #[no_mangle]
         pub extern "C" fn test_fn(_unused: ::ocaml_interop::RawOCaml) -> ::ocaml_interop::RawOCaml {
             let result = ::std::panic::catch_unwind(::std::panic::AssertUnwindSafe(|| {
-                let cr : &mut OCamlRuntime = unsafe { ::ocaml_interop::internal::recover_runtime_handle_mut() };
+                let mut __ocaml_interop_runtime = unsafe { ::ocaml_interop::internal::local_runtime_handle() };
+                let cr : &mut OCamlRuntime = &mut __ocaml_interop_runtime;
                 let _unused: OCaml<()> = unsafe { ::ocaml_interop::OCaml::<()>::new(cr, _unused) };
                 {
                     println!("Test");
@@ -298,7 +304,8 @@ fn test_bytecode_attribute_with_int_arg_and_return() {
         #[no_mangle]
         pub extern "C" fn add_one(num: ::ocaml_interop::RawOCaml) -> ::ocaml_interop::RawOCaml {
             let result = ::std::panic::catch_unwind(::std::panic::AssertUnwindSafe(|| {
-                let cr : &mut OCamlRuntime = unsafe { ::ocaml_interop::internal::recover_runtime_handle_mut() };
+                let mut __ocaml_interop_runtime = unsafe { ::ocaml_interop::internal::local_runtime_handle() };
+                let cr : &mut OCamlRuntime = &mut __ocaml_interop_runtime;
                 let num: OCaml<OCamlInt> = unsafe { ::ocaml_interop::OCaml::<OCamlInt>::new(cr, num) };
                 let result_from_body: OCaml<OCamlInt> = {
                     let rust_num: i64 = num.to_rust();
@@ -378,7 +385,8 @@ fn test_multiple_args_mixed_types() {
             score: f64
         ) -> ::ocaml_interop::RawOCaml {
             let result = ::std::panic::catch_unwind(::std::panic::AssertUnwindSafe(|| {
-                let cr : &mut OCamlRuntime = unsafe { ::ocaml_interop::internal::recover_runtime_handle_mut() };
+                let mut __ocaml_interop_runtime = unsafe { ::ocaml_interop::internal::local_runtime_handle() };
+                let cr : &mut OCamlRuntime = &mut __ocaml_interop_runtime;
                 let name: OCaml<String> = unsafe { ::ocaml_interop::OCaml::<String>::new(cr, name) };
                 let count: OCaml<OCamlInt> = unsafe { ::ocaml_interop::OCaml::<OCamlInt>::new(cr, count) };
                 let is_active: OCaml<bool> = unsafe { ::ocaml_interop::OCaml::<bool>::new(cr, is_active) };
@@ -448,7 +456,8 @@ fn test_complex_ocaml_types_list_option() {
             threshold: ::ocaml_interop::RawOCaml
         ) -> ::ocaml_interop::RawOCaml {
             let result = ::std::panic::catch_unwind(::std::panic::AssertUnwindSafe(|| {
-                let cr : &mut OCamlRuntime = unsafe { ::ocaml_interop::internal::recover_runtime_handle_mut() };
+                let mut __ocaml_interop_runtime = unsafe { ::ocaml_interop::internal::local_runtime_handle() };
+                let cr : &mut OCamlRuntime = &mut __ocaml_interop_runtime;
                 let list: OCaml<OCamlList<String> > = unsafe { ::ocaml_interop::OCaml::<OCamlList<String> >::new(cr, list) };
                 let threshold: OCaml<OCamlInt> = unsafe { ::ocaml_interop::OCaml::<OCamlInt>::new(cr, threshold) };
                 let result_from_body: OCaml<Option<i64> > = {
@@ -514,7 +523,8 @@ fn test_fully_qualified_paths_args_and_return() {
             count: ::ocaml_interop::RawOCaml
         ) -> ::ocaml_interop::RawOCaml {
             let result = ::std::panic::catch_unwind(::std::panic::AssertUnwindSafe(|| {
-                let cr : &mut ::ocaml_interop::OCamlRuntime = unsafe { ::ocaml_interop::internal::recover_runtime_handle_mut() };
+                let mut __ocaml_interop_runtime = unsafe { ::ocaml_interop::internal::local_runtime_handle() };
+                let cr : &mut ::ocaml_interop::OCamlRuntime = &mut __ocaml_interop_runtime;
                 let name: ::ocaml_interop::OCaml<String> = unsafe { ::ocaml_interop::OCaml::<String>::new(cr, name) };
                 let count: ::ocaml_interop::BoxRoot<::ocaml_interop::OCamlInt> = ::ocaml_interop::BoxRoot::new(unsafe {
                     ::ocaml_interop::OCaml::<::ocaml_interop::OCamlInt>::new(cr, count)
@@ -596,7 +606,8 @@ fn test_noalloc_attribute_simple() {
     let expected_expansion = quote! {
         #[no_mangle]
         pub extern "C" fn simple_noalloc_fn(_unused: ::ocaml_interop::RawOCaml) -> ::ocaml_interop::RawOCaml {
-            let cr : &OCamlRuntime = unsafe { ::ocaml_interop::internal::recover_runtime_handle() };
+            let __ocaml_interop_runtime = unsafe { ::ocaml_interop::internal::local_runtime_handle() };
+            let cr : &OCamlRuntime = &__ocaml_interop_runtime;
             let _unused: OCaml<()> = unsafe { ::ocaml_interop::OCaml::<()>::new(cr, _unused) };
             {
                 // This function is marked noalloc
@@ -681,7 +692,8 @@ fn test_i64_arg_and_return() {
         #[no_mangle]
         pub extern "C" fn process_i64(val: i64) -> i64 {
             let result = ::std::panic::catch_unwind(::std::panic::AssertUnwindSafe(|| {
-                let cr : &mut OCamlRuntime = unsafe { ::ocaml_interop::internal::recover_runtime_handle_mut() };
+                let mut __ocaml_interop_runtime = unsafe { ::ocaml_interop::internal::local_runtime_handle() };
+                let cr : &mut OCamlRuntime = &mut __ocaml_interop_runtime;
                 let result_from_body: i64 = {
                     val * 2
                 };
@@ -725,7 +737,8 @@ fn test_bool_arg_and_return() {
         #[no_mangle]
         pub extern "C" fn process_bool(val: bool) -> bool {
             let result = ::std::panic::catch_unwind(::std::panic::AssertUnwindSafe(|| {
-                let cr : &mut OCamlRuntime = unsafe { ::ocaml_interop::internal::recover_runtime_handle_mut() };
+                let mut __ocaml_interop_runtime = unsafe { ::ocaml_interop::internal::local_runtime_handle() };
+                let cr : &mut OCamlRuntime = &mut __ocaml_interop_runtime;
                 let result_from_body: bool = {
                     !val
                 };
@@ -785,7 +798,8 @@ fn test_bytecode_all_primitives_args_and_return() {
             arg_ocaml_int: ::ocaml_interop::RawOCaml
         ) -> i64 {
             let result = ::std::panic::catch_unwind(::std::panic::AssertUnwindSafe(|| {
-                let cr: &mut OCamlRuntime = unsafe { ::ocaml_interop::internal::recover_runtime_handle_mut() };
+                let mut __ocaml_interop_runtime = unsafe { ::ocaml_interop::internal::local_runtime_handle() };
+                let cr: &mut OCamlRuntime = &mut __ocaml_interop_runtime;
                 let arg_ocaml_int: OCaml<OCamlInt> = unsafe { ::ocaml_interop::OCaml::<OCamlInt>::new(cr, arg_ocaml_int) };
                 let result_from_body: i64 = {
                     let ocaml_int_val: i64 = arg_ocaml_int.to_rust();

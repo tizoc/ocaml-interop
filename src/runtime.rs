@@ -320,6 +320,23 @@ extern "C" fn ocaml_interop_teardown(_unit: crate::RawOCaml) -> crate::RawOCaml 
 #[doc(hidden)]
 pub mod internal {
     use super::{OCamlRuntime, TLS_RUNTIME};
+    use std::marker::PhantomData;
+
+    /// Creates a handle to the runtime for the functions called by OCaml.
+    ///
+    /// It is returned by value for the caller to own it, so that references to it (and the
+    /// OCaml values that are bound to them) can't outlive the call.
+    ///
+    /// # Safety
+    ///
+    /// The current thread must hold the domain lock for as long as the handle exists, and
+    /// there must not be any other handle in use.
+    #[inline(always)]
+    pub unsafe fn local_runtime_handle() -> OCamlRuntime {
+        OCamlRuntime {
+            _not_send_sync: PhantomData,
+        }
+    }
 
     #[inline(always)]
     pub unsafe fn recover_runtime_handle_mut() -> &'static mut OCamlRuntime {

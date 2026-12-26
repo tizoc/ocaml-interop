@@ -79,3 +79,32 @@ pub struct NoCharBigarrays;
 /// # }
 /// ```
 pub struct DynBoxNeedsThreadSafeValues;
+
+// Checks that the values created by an exported function can't outlive the call without
+// being rooted.
+// Must fail with:
+// error[E0716]: temporary value dropped while borrowed
+/// ```compile_fail
+/// # use ocaml_interop::*;
+/// # use std::cell::Cell;
+/// thread_local! { static KEPT: Cell<Option<OCaml<'static, String>>> = Cell::new(None); }
+///
+/// #[ocaml_interop::export]
+/// pub fn exported(cr: &mut OCamlRuntime, _unit: OCaml<()>) {
+///     KEPT.set(Some("test".to_ocaml(cr)));
+/// }
+/// ```
+pub struct NoEscapeOfValuesFromExports;
+
+// Same as above, for the arguments of the function.
+/// ```compile_fail
+/// # use ocaml_interop::*;
+/// # use std::cell::Cell;
+/// thread_local! { static KEPT: Cell<Option<OCaml<'static, String>>> = Cell::new(None); }
+///
+/// #[ocaml_interop::export(noalloc)]
+/// pub fn exported(_cr: &OCamlRuntime, arg: OCaml<String>) {
+///     KEPT.set(Some(arg));
+/// }
+/// ```
+pub struct NoEscapeOfArgumentsFromExports;
