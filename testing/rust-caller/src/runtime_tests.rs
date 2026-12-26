@@ -5,8 +5,32 @@
 //! and after that is in `tests/runtime_lifecycle.rs`, because it needs its own process.
 
 use crate::{twice, with_domain_lock};
-use ocaml_interop::OCamlRuntime;
+use ocaml_interop::{ocaml, OCamlInt, OCamlRuntime};
 use std::panic::{catch_unwind, AssertUnwindSafe};
+
+ocaml! {
+    fn register_late_function(unit: ());
+    fn late_function(num: OCamlInt) -> OCamlInt;
+}
+
+#[test]
+fn test_function_registered_after_a_failed_call() {
+    with_domain_lock(|cr| {
+        let result = catch_unwind(AssertUnwindSafe(|| {
+            late_function(cr, &1i64);
+        }));
+        let message = *result.unwrap_err().downcast::<String>().unwrap();
+        assert!(
+            message.contains("'late_function' not registered"),
+            "{message}"
+        );
+
+        register_late_function(cr, &());
+        assert_eq!(late_function(cr, &1i64).to_rust::<i64>(cr), 2);
+        // Once found, it is not looked up again
+        assert_eq!(late_function(cr, &2i64).to_rust::<i64>(cr), 3);
+    });
+}
 
 #[test]
 fn test_nested_domain_lock_panics() {

@@ -139,7 +139,11 @@ let double_u16_array arr =
 
 let bigarray_size_in_bytes arr = Bigarray.Array1.size_in_bytes arr
 
+let register_late_function () =
+  Callback.register "late_function" (fun n -> n + 1)
+
 let () =
+  Callback.register "register_late_function" register_late_function;
   Callback.register "bigarray_size_in_bytes" bigarray_size_in_bytes;
   Callback.register "increment_bytes" increment_bytes;
   Callback.register "decrement_bytes" decrement_bytes;

@@ -40,6 +40,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   so the conversion from Rust wrote out of bounds. Use `u8` instead.
 - **Breaking**: `OCaml::box_value` only accepts values that are `Send` and `Sync`, because OCaml can use and drop
   them from any domain. Replace `RefCell` by `Mutex` or `RwLock` in the types that don't fulfill this.
+- Functions declared with `ocaml!` can be called if they are registered after a call that failed because they were
+  not. The failed lookup was cached, so all the later calls failed too.
 - Converting an `OCamlBytes` into a `String` could result in invalid UTF-8. Now the invalid sequences are
   replaced, as it is done for OCaml strings.
 - Panic messages with null bytes are preserved when raised as OCaml exceptions.

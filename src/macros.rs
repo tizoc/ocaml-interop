@@ -149,15 +149,9 @@ macro_rules! count_fields {
 #[macro_export]
 macro_rules! ocaml_closure_reference {
     ($var:ident, $name:ident) => {
-        static NAME: &str = stringify!($name);
-        static mut OC: Option<$crate::internal::OCamlClosure> = None;
-        static INIT: ::std::sync::Once = ::std::sync::Once::new();
-        let $var = unsafe {
-            INIT.call_once(|| {
-                OC = $crate::internal::OCamlClosure::named(NAME);
-            });
-            OC.unwrap_or_else(|| panic!("OCaml closure with name '{}' not registered", NAME))
-        };
+        static CLOSURE: ::std::sync::OnceLock<$crate::internal::OCamlClosure> =
+            ::std::sync::OnceLock::new();
+        let $var = $crate::internal::OCamlClosure::named_cached(&CLOSURE, stringify!($name));
     };
 }
 
