@@ -4,7 +4,10 @@ use ocaml_boxroot_sys::{boxroot_create, boxroot_delete, boxroot_teardown};
 use std::{
     marker::PhantomData,
     ops::{Deref, DerefMut},
-    sync::atomic::{AtomicU8, Ordering},
+    sync::{
+        atomic::{AtomicU8, Ordering},
+        Mutex, MutexGuard, PoisonError,
+    },
 };
 
 use crate::{memory::OCamlRef, value::OCaml};
@@ -148,6 +151,8 @@ impl OCamlRuntime {
 
 impl Drop for OCamlRuntimeStartupGuard {
     fn drop(&mut self) {
+        // Waits for the threads that are being unregistered at this moment
+        *can_unregister_threads() = false;
         unsafe {
             ocaml_sys::caml_leave_blocking_section();
             ocaml_sys::caml_shutdown();
@@ -262,7 +267,7 @@ extern "C" {
 /// **only** if the initial call to `caml_c_thread_register()` returns `1`
 /// (indicating success). When the thread exits, the guard’s `Drop`
 /// implementation will call `caml_c_thread_unregister()` exactly once
-/// if and only if `registered` is `true`.
+/// if and only if `registered` is `true` and the runtime was not shut down.
 struct OCamlThreadRegistrationGuard {
     registered: bool,
 }
@@ -272,6 +277,17 @@ thread_local! {
         let ok = unsafe { caml_c_thread_register() } == 1;
         OCamlThreadRegistrationGuard { registered: ok }
     };
+}
+
+/// Unregistering a thread needs the domain lock, that is never available again after the shutdown,
+/// so the threads that exit later must not try it. The mutex is locked for as long as it takes,
+/// for the shutdown to not start in the middle.
+fn can_unregister_threads() -> MutexGuard<'static, bool> {
+    static CAN_UNREGISTER_THREADS: Mutex<bool> = Mutex::new(true);
+
+    CAN_UNREGISTER_THREADS
+        .lock()
+        .unwrap_or_else(PoisonError::into_inner)
 }
 
 impl OCamlThreadRegistrationGuard {
@@ -287,8 +303,9 @@ impl OCamlThreadRegistrationGuard {
 impl Drop for OCamlThreadRegistrationGuard {
     fn drop(&mut self) {
         if self.registered {
-            unsafe {
-                caml_c_thread_unregister();
+            let can_unregister = can_unregister_threads();
+            if *can_unregister {
+                unsafe { caml_c_thread_unregister() };
             }
         }
     }

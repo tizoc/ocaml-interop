@@ -88,6 +88,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Panic messages with null bytes are preserved when raised as OCaml exceptions.
 - Functions declared with `ocaml!` can be any of the ones that OCaml defines together with `let rec ... and ...`. Only
   the first one worked. Calling something that is not a function, like an `int`, panics instead of crashing.
+- Joining a thread that used OCaml blocked forever if the runtime was shut down before the thread finished.
 
 ## [0.12.0] - 2025-05-16
 
