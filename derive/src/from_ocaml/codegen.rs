@@ -18,7 +18,7 @@ use crate::common::{
 
 /// Generates a conversion error message for enum variants
 fn generate_conversion_error_message(
-    ocaml_type_ident: &proc_macro2::TokenStream,
+    ocaml_type: &proc_macro2::TokenStream,
     type_ident: &syn::Ident,
     ty_generics: syn::TypeGenerics,
     error_type: &str,
@@ -26,7 +26,7 @@ fn generate_conversion_error_message(
     format!(
         "{} when converting OCaml<{}> to {}",
         error_type,
-        format_type(quote! { #ocaml_type_ident #ty_generics }.to_string()),
+        format_type(ocaml_type.to_string()),
         format_type(quote! { #type_ident #ty_generics }.to_string())
     )
 }
@@ -49,13 +49,9 @@ fn generate_error_branch(
     if should_generate {
         let ty_generics = type_rep.generics.split_for_impl().1;
         let type_ident = &type_rep.ident;
-        let ocaml_type_ident = &type_rep.ocaml_target_type_ident_ts;
-        let message = generate_conversion_error_message(
-            ocaml_type_ident,
-            type_ident,
-            ty_generics,
-            error_type,
-        );
+        let ocaml_type = &type_rep.ocaml_target_type_ts;
+        let message =
+            generate_conversion_error_message(ocaml_type, type_ident, ty_generics, error_type);
         quote! {
             else {
                 panic!(#message);
@@ -155,7 +151,7 @@ fn codegen_struct_impl(
 ) -> Result<TokenStream> {
     let type_ident = &type_rep.ident;
     let (impl_generics, ty_generics, where_clause) = type_rep.generics.split_for_impl();
-    let ocaml_type_ident_token_stream = &type_rep.ocaml_target_type_ident_ts;
+    let ocaml_type = &type_rep.ocaml_target_type_ts;
 
     let float_record_check = generate_float_record_check(fields, TypeDirection::FromOCaml);
     let field_processing_quotes = generate_struct_field_extractions(fields, quote! { v });
@@ -178,8 +174,8 @@ fn codegen_struct_impl(
     };
 
     Ok(quote! {
-        unsafe impl #impl_generics ::ocaml_interop::FromOCaml<#ocaml_type_ident_token_stream #ty_generics> for #type_ident #ty_generics #where_clause {
-            fn from_ocaml(v: ::ocaml_interop::OCaml<#ocaml_type_ident_token_stream #ty_generics>) -> Self {
+        unsafe impl #impl_generics ::ocaml_interop::FromOCaml<#ocaml_type> for #type_ident #ty_generics #where_clause {
+            fn from_ocaml(v: ::ocaml_interop::OCaml<#ocaml_type>) -> Self {
                 unsafe {
                     #float_record_check
                     #(#field_processing_quotes)*
@@ -228,9 +224,9 @@ fn generate_polymorphic_enum_body(
     } else {
         let ty_generics = type_rep.generics.split_for_impl().1;
         let type_ident = &type_rep.ident;
-        let ocaml_type_ident = &type_rep.ocaml_target_type_ident_ts;
+        let ocaml_type = &type_rep.ocaml_target_type_ts;
         let message = generate_conversion_error_message(
-            ocaml_type_ident,
+            ocaml_type,
             type_ident,
             ty_generics,
             "Unexpected unit variant encountered",
@@ -253,9 +249,9 @@ fn generate_polymorphic_enum_body(
 
     let ty_generics = type_rep.generics.split_for_impl().1;
     let type_ident = &type_rep.ident;
-    let ocaml_type_ident = &type_rep.ocaml_target_type_ident_ts;
+    let ocaml_type = &type_rep.ocaml_target_type_ts;
     let final_message = generate_conversion_error_message(
-        ocaml_type_ident,
+        ocaml_type,
         type_ident,
         ty_generics,
         "Invalid OCaml value",
@@ -371,7 +367,7 @@ fn codegen_enum_impl(
 ) -> Result<TokenStream> {
     let type_ident = &type_rep.ident;
     let (impl_generics, ty_generics, where_clause) = type_rep.generics.split_for_impl();
-    let ocaml_type_ident_token_stream = &type_rep.ocaml_target_type_ident_ts;
+    let ocaml_type = &type_rep.ocaml_target_type_ts;
 
     let body = match kind {
         EnumKind::Regular => generate_regular_enum_body(type_rep, variants)?,
@@ -380,8 +376,8 @@ fn codegen_enum_impl(
     };
 
     Ok(quote! {
-        unsafe impl #impl_generics ::ocaml_interop::FromOCaml<#ocaml_type_ident_token_stream #ty_generics> for #type_ident #ty_generics #where_clause {
-            fn from_ocaml(v: ::ocaml_interop::OCaml<#ocaml_type_ident_token_stream #ty_generics>) -> Self {
+        unsafe impl #impl_generics ::ocaml_interop::FromOCaml<#ocaml_type> for #type_ident #ty_generics #where_clause {
+            fn from_ocaml(v: ::ocaml_interop::OCaml<#ocaml_type>) -> Self {
                 #body
             }
         }

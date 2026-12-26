@@ -200,7 +200,7 @@ fn codegen_struct_impl(
 ) -> TokenStream {
     let type_ident = &type_rep.ident;
     let (impl_generics, ty_generics, where_clause) = type_rep.generics.split_for_impl();
-    let ocaml_type_ident_token_stream = &type_rep.ocaml_target_type_ident_ts;
+    let ocaml_type = &type_rep.ocaml_target_type_ts;
 
     let record_var = Ident::new("record_root", proc_macro2::Span::call_site());
     let float_record_check = generate_float_record_check(fields, TypeDirection::ToOCaml);
@@ -229,8 +229,8 @@ fn codegen_struct_impl(
     };
 
     quote! {
-        unsafe impl #impl_generics ::ocaml_interop::ToOCaml<#ocaml_type_ident_token_stream #ty_generics> for #type_ident #ty_generics #where_clause {
-            fn to_ocaml<'a>(&self, cr: &'a mut ::ocaml_interop::OCamlRuntime) -> ::ocaml_interop::OCaml<'a, #ocaml_type_ident_token_stream #ty_generics> {
+        unsafe impl #impl_generics ::ocaml_interop::ToOCaml<#ocaml_type> for #type_ident #ty_generics #where_clause {
+            fn to_ocaml<'a>(&self, cr: &'a mut ::ocaml_interop::OCamlRuntime) -> ::ocaml_interop::OCaml<'a, #ocaml_type> {
                 #body
             }
         }
@@ -244,7 +244,7 @@ fn codegen_enum_impl(
 ) -> TokenStream {
     let type_ident = &type_rep.ident;
     let (impl_generics, ty_generics, where_clause) = type_rep.generics.split_for_impl();
-    let ocaml_type_ident_token_stream = &type_rep.ocaml_target_type_ident_ts;
+    let ocaml_type = &type_rep.ocaml_target_type_ts;
 
     let match_arms = match kind {
         EnumKind::Regular => generate_regular_enum_arms(type_ident, variants),
@@ -252,8 +252,8 @@ fn codegen_enum_impl(
     };
 
     quote! {
-        unsafe impl #impl_generics ::ocaml_interop::ToOCaml<#ocaml_type_ident_token_stream #ty_generics> for #type_ident #ty_generics #where_clause {
-            fn to_ocaml<'a>(&self, cr: &'a mut ::ocaml_interop::OCamlRuntime) -> ::ocaml_interop::OCaml<'a, #ocaml_type_ident_token_stream #ty_generics> {
+        unsafe impl #impl_generics ::ocaml_interop::ToOCaml<#ocaml_type> for #type_ident #ty_generics #where_clause {
+            fn to_ocaml<'a>(&self, cr: &'a mut ::ocaml_interop::OCamlRuntime) -> ::ocaml_interop::OCaml<'a, #ocaml_type> {
                 match self {
                     #(#match_arms)*
                 }

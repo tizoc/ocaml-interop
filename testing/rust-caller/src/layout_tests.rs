@@ -348,3 +348,55 @@ fn test_field_names_of_struct_variants() {
         }
     });
 }
+
+mod generic_targets {
+    use super::*;
+    use std::marker::PhantomData;
+
+    // The parameters of the OCaml type can be written or not
+    struct OCamlPair<T>(PhantomData<T>);
+
+    #[derive(ToOCaml, FromOCaml, Debug, PartialEq)]
+    #[ocaml(as_ = "OCamlPair")]
+    struct ImplicitPair<T: ToOCaml<T> + FromOCaml<T> + DefaultOCamlMapping<OCamlType = T>> {
+        first: T,
+        second: T,
+    }
+
+    #[derive(ToOCaml, FromOCaml, Debug, PartialEq)]
+    #[ocaml(as_ = "OCamlPair<T>")]
+    struct ExplicitPair<T: ToOCaml<T> + FromOCaml<T> + DefaultOCamlMapping<OCamlType = T>> {
+        first: T,
+        second: T,
+    }
+
+    #[derive(ToOCaml, FromOCaml, Debug, PartialEq)]
+    #[ocaml(as_ = "OCamlPair<T>")]
+    enum PairOrUnit<T: ToOCaml<T> + FromOCaml<T> + DefaultOCamlMapping<OCamlType = T>> {
+        Unit,
+        Pair(T, T),
+    }
+
+    #[test]
+    fn test_generic_target_types() {
+        let s = |s: &str| s.to_owned();
+        with_domain_lock(|cr| {
+            let explicit = ExplicitPair {
+                first: s("a"),
+                second: s("b"),
+            };
+            let root: BoxRoot<OCamlPair<String>> = explicit.to_boxroot(cr);
+            assert_eq!(root.to_rust::<ExplicitPair<String>>(cr), explicit);
+            let implicit = ImplicitPair {
+                first: s("a"),
+                second: s("b"),
+            };
+            assert_eq!(root.to_rust::<ImplicitPair<String>>(cr), implicit);
+
+            for value in [PairOrUnit::Unit, PairOrUnit::Pair(s("a"), s("b"))] {
+                let root: BoxRoot<OCamlPair<String>> = value.to_boxroot(cr);
+                assert_eq!(root.to_rust::<PairOrUnit<String>>(cr), value);
+            }
+        });
+    }
+}

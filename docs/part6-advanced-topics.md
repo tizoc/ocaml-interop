@@ -81,6 +81,8 @@ field-by-field mapping.
         from the Rust struct name. For example, if your Rust struct is `MyPersonStruct` and the 
         OCaml record type should be represented as `OCamlPersonRecord`, use
         `#[derive(ToOCaml, FromOCaml)] #[ocaml(as_ = "OCamlPersonRecord")] struct MyPersonStruct { ... }`.
+        If the Rust type is generic, the marker type gets the same parameters, unless they are written
+        (e.g., `#[ocaml(as_ = "OCamlPair<T>")]`).
 *   **Records of Floats:** OCaml stores a record in which *every* field is declared as `float` as a
     flat block of unboxed doubles. The derive macros use that layout for structs with named fields
     when the OCaml type of every field is [`OCamlFloat`]. If the OCaml definition uses another type
