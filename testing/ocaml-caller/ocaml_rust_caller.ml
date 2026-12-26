@@ -1,7 +1,17 @@
 (* SPDX-License-Identifier: MIT *)
 
-type movement =
-  | Step of int
+exception RustPanic of string
+
+let () = Callback.register_exception "rust_panic_exn" (RustPanic "")
+
+module Rust = struct
+  include Generated_bindings
+
+  external tests_teardown : unit -> unit = "ocaml_interop_teardown"
+end
+
+type movement = Rust.movement =
+  | Step of { count : int }
   | Expand of {
       width : int;
       height : int;
@@ -9,97 +19,11 @@ type movement =
   | RotateLeft
   | RotateRight
 
-type movement_polymorphic =
-  [ `Step of int
-  | `Expand of int * int
-  | `RotateLeft
-  | `RotateRight ]
-
-exception RustPanic of string
-
-let () = Callback.register_exception "rust_panic_exn" (RustPanic "")
-
-module Rust = struct
-  external tests_teardown : unit -> unit = "ocaml_interop_teardown"
-  external twice : int -> int = "rust_twice"
-  external twice_boxed_i64 : int64 -> int64 = "rust_twice_boxed_i64"
-  external twice_boxed_i32 : int32 -> int32 = "rust_twice_boxed_i32"
-  external twice_boxed_float : float -> float = "rust_twice_boxed_float"
-
-  external twice_unboxed_float : (float[@unboxed]) -> (float[@unboxed])
-    = "" "rust_twice_unboxed_float"
-
-  external add_unboxed_floats_noalloc : float -> float -> float
-    = "" "rust_add_unboxed_floats_noalloc"
-  [@@unboxed] [@@noalloc]
-
-  external return_describe : int -> string = "rust_return_describe"
-
-  external return_same : string -> (bool[@untagged]) -> string
-    = "" "rust_return_same"
-
-  external return_unit : int -> (bool[@untagged]) -> unit
-    = "" "rust_return_unit"
-
-  external return_noalloc : (float[@unboxed]) -> (float[@unboxed])
-    = "" "rust_return_noalloc"
-  [@@noalloc]
-
-  type distances = { first : float; second : float }
-
-  external total_distance_noalloc : distances -> (float[@unboxed])
-    = "" "rust_total_distance_noalloc"
-  [@@noalloc]
-
-  external increment_bytes : bytes -> int -> bytes = "rust_increment_bytes"
-
-  external increment_ints_list : int list -> int list
-    = "rust_increment_ints_list"
-
-  external increment_ints_uniform_array :
-    int Base.Uniform_array.t -> int Base.Uniform_array.t
-    = "rust_increment_ints_uniform_array"
-
-  external increment_floats_uniform_array :
-    float Base.Uniform_array.t -> float Base.Uniform_array.t
-    = "rust_increment_floats_uniform_array"
-
-  external increment_floats_float_array : floatarray -> floatarray
-    = "rust_increment_floats_float_array"
-
-  external make_tuple : string -> int -> string * int = "rust_make_tuple"
-  external make_some : string -> string option = "rust_make_some"
-  external make_ok : int -> (int, string) result = "rust_make_ok"
-  external make_error : string -> (int, string) result = "rust_make_error"
-  external sleep_releasing : int -> unit = "rust_sleep_releasing"
-  external sleep : int -> unit = "rust_sleep"
-  external string_of_movement : movement -> string = "rust_string_of_movement"
-
-  external string_of_polymorphic_movement : movement_polymorphic -> string
-    = "rust_string_of_polymorphic_movement"
-
-  external call_ocaml_closure : (int -> int) -> (int, string) result
-    = "rust_call_ocaml_closure"
-
-  external call_ocaml_closures_with_mixed_arguments :
-    (string -> string -> string) ->
-    (string -> string -> string -> string -> string) ->
-    string ->
-    string * string = "rust_call_ocaml_closures_with_mixed_arguments"
-
-  external call_ocaml_closure_and_return_exn : (int -> int) -> (int, exn) result
-    = "rust_call_ocaml_closure_and_return_exn"
-
-  external rust_rust_add_7ints :
-    int -> int -> int -> int -> int -> int -> int -> int
-    = "rust_rust_add_7ints_byte" "rust_rust_add_7ints"
-  external rust_should_panic_with_message : string -> bool -> unit = "rust_should_panic_with_message"
-  external panic_with_custom_payload : unit -> unit = "rust_panic_with_custom_payload"
-  external dropped_payloads : unit -> int = "rust_dropped_payloads"
-  external nested_domain_lock : unit -> unit = "rust_nested_domain_lock"
-  external twice_in_other_thread : int -> int = "rust_twice_in_other_thread"
-  external panic_while_releasing_lock : string -> bool -> unit = "rust_panic_while_releasing_lock"
-end
+type movement_polymorphic = Rust.movement_polymorphic
+(* [ `Step of int
+   | `Expand of int * int
+   | `RotateLeft
+   | `RotateRight ] *)
 
 let test_twice () = Alcotest.(check int) "Multiply by 2" 20 (Rust.twice 10)
 
@@ -174,9 +98,8 @@ let test_increment_ints_list () =
 let test_increment_ints_uniform_array () =
   let expected = [ 1; 2; 3; 4; 5; 6; 7; 8; 9; 10 ] in
   let result =
-    Base.Uniform_array.to_list
-      (Rust.increment_ints_uniform_array
-         (Base.Uniform_array.of_list [ 0; 1; 2; 3; 4; 5; 6; 7; 8; 9 ]))
+    Array.to_list
+      (Rust.increment_ints_uniform_array [| 0; 1; 2; 3; 4; 5; 6; 7; 8; 9 |])
   in
   Alcotest.(check (list int)) "Increment ints in uniform array" expected result
 
@@ -227,7 +150,7 @@ let test_interpret_movement () =
   let result =
     [
       Rust.string_of_movement RotateLeft;
-      Rust.string_of_movement (Step 10);
+      Rust.string_of_movement (Step { count = 10 });
       Rust.string_of_movement (Expand { height = 2; width = 1 });
     ]
   in
@@ -293,16 +216,16 @@ let test_call_ocaml_closure_and_return_exn () =
 
 let test_byte_function () =
   let expected = 1 + 2 + 3 + 4 + 5 + 6 + 7 in
-  let result = Rust.rust_rust_add_7ints 1 2 3 4 5 6 7 in
+  let result = Rust.rust_add_7ints 1 2 3 4 5 6 7 in
   Alcotest.(check int) "Call a bytecode function" expected result
 
 let test_rust_panic_with_message () =
   let panic_message_from_ocaml = "This is a custom panic message" in
   Alcotest.check_raises "Rust function panics with a specific message when bool is true"
     (RustPanic panic_message_from_ocaml)
-    (fun () -> Rust.rust_should_panic_with_message panic_message_from_ocaml true);
+    (fun () -> Rust.should_panic_with_message panic_message_from_ocaml true);
   try
-    Rust.rust_should_panic_with_message panic_message_from_ocaml false;
+    Rust.should_panic_with_message panic_message_from_ocaml false;
     Alcotest.(check pass) "Rust function does not panic when bool is false" () ()
   with
   | RustPanic msg -> Alcotest.fail ("Expected no panic, but got RustPanic: " ^ msg)
@@ -314,7 +237,7 @@ let test_rust_panic_exception_moved_by_gc () =
   Callback.register_exception "rust_panic_exn" (Fresh "");
   let check_panic message =
     Alcotest.check_raises message (Fresh message) (fun () ->
-        Rust.rust_should_panic_with_message message true)
+        Rust.should_panic_with_message message true)
   in
   Fun.protect
     ~finally:(fun () ->
@@ -332,7 +255,7 @@ let test_rust_panic_exception_moved_by_gc () =
 let test_rust_panic_with_null_bytes () =
   let message = "null \000 bytes \000" in
   Alcotest.check_raises "The message is preserved" (RustPanic message)
-    (fun () -> Rust.rust_should_panic_with_message message true)
+    (fun () -> Rust.should_panic_with_message message true)
 
 (* Raising an exception skips the destructors of the Rust values in the stack *)
 let test_rust_panic_payload_is_dropped () =
@@ -397,6 +320,74 @@ let test_regular_section () =
   in
   Alcotest.check testable "Acquires the runtime lock" () ()
 
+(* --- Portfolio Management Types and Bindings --- *)
+
+(* Type equality verification for basic types *)
+
+(* Type equality verification for portfolio management domain *)
+type currency = Rust.currency = USD | EUR | GBP | JPY | BTC | ETH
+
+type asset = Rust.asset = {
+  symbol : string;
+  name : string;
+  currency : currency;
+}
+
+type position = Rust.position = {
+  asset : asset;
+  quantity : float;
+  price_per_unit : float;
+}
+
+type portfolio = Rust.portfolio = {
+  id : string;
+  name : string;
+  positions : position list;
+}
+
+(* --- Portfolio Management Business Logic --- *)
+let create_sample_asset symbol name currency =
+  Rust.create_asset symbol name currency
+
+let create_sample_position asset quantity price_per_unit =
+  Rust.create_position asset quantity price_per_unit
+
+let create_sample_portfolio id name positions =
+  Rust.create_portfolio id name positions
+
+let test_portfolio_creation () =
+  let portfolio = create_sample_portfolio "P001" "Growth Portfolio" [] in
+  Alcotest.(check string) "Portfolio ID" "P001" portfolio.id;
+  Alcotest.(check string) "Portfolio name" "Growth Portfolio" portfolio.name;
+  Alcotest.(check int) "Initial positions" 0 (List.length portfolio.positions)
+
+let test_add_position_to_portfolio () =
+  let asset = create_sample_asset "AAPL" "Apple Inc." USD in
+  let position = create_sample_position asset 100.0 150.0 in
+  let portfolio = create_sample_portfolio "P002" "Tech Portfolio" [] in
+  let updated_portfolio = Rust.add_position_to_portfolio portfolio position in
+  Alcotest.(check int) "Position count" 1 (List.length updated_portfolio.positions);
+  let p = List.hd updated_portfolio.positions in
+  Alcotest.(check string) "Asset symbol" "AAPL" p.asset.symbol;
+  Alcotest.(check (float 0.01)) "Quantity" 100.0 p.quantity;
+  Alcotest.(check (float 0.01)) "Price per unit" 150.0 p.price_per_unit
+
+let test_portfolio_value_calculation () =
+  let asset1 = create_sample_asset "AAPL" "Apple Inc." USD in
+  let asset2 = create_sample_asset "GOOGL" "Alphabet Inc." USD in
+  let pos1 = create_sample_position asset1 100.0 150.0 in
+  let pos2 = create_sample_position asset2 10.0 2800.0 in
+  let portfolio = create_sample_portfolio "P003" "Tech Portfolio" [pos1; pos2] in
+  let total_value = Rust.calculate_portfolio_value portfolio in
+  Alcotest.(check (float 0.01)) "Portfolio value" 43000.0 total_value
+
+(* --- Test Suite Organization --- *)
+let portfolio_tests = [
+  Alcotest.test_case "portfolio_creation" `Quick test_portfolio_creation;
+  Alcotest.test_case "add_position_to_portfolio" `Quick test_add_position_to_portfolio;
+  Alcotest.test_case "portfolio_value_calculation" `Quick test_portfolio_value_calculation;
+]
+
 let () =
   let open Alcotest in
   run "Tests"
@@ -448,5 +439,6 @@ let () =
             test_domain_lock_in_other_thread;
           test_case "Rust.panic_while_releasing_lock" `Quick test_panic_while_releasing_lock;
         ] );
+      ("OCaml-Rust Portfolio Management", portfolio_tests);
     ];
   Rust.tests_teardown ()

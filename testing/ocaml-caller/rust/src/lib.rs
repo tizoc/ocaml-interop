@@ -1,16 +1,18 @@
 // SPDX-License-Identifier: MIT
 
+pub mod round_trip;
+
 use ocaml_interop::{
-    alloc_error, alloc_ok, BoxRoot, FromOCaml, OCaml, OCamlBytes, OCamlException, OCamlFloat,
-    OCamlFloatArray, OCamlInt, OCamlInt32, OCamlInt64, OCamlList, OCamlRef, OCamlRuntime,
-    OCamlUniformArray, ToOCaml,
+    alloc_error, alloc_ok, BoxRoot, DefaultOCamlMapping, FromOCaml, OCaml, OCamlBytes,
+    OCamlDescriber, OCamlException, OCamlFloat, OCamlFloatArray, OCamlInt, OCamlInt32, OCamlInt64,
+    OCamlList, OCamlRef, OCamlRuntime, OCamlUniformArray, ToOCaml,
 };
 use std::{
     sync::atomic::{AtomicUsize, Ordering},
     thread, time,
 };
 
-#[derive(FromOCaml)]
+#[derive(FromOCaml, OCamlDescriber)]
 enum Movement {
     Step {
         #[ocaml(as_ = "OCamlInt")]
@@ -26,8 +28,8 @@ enum Movement {
     RotateRight,
 }
 
-#[derive(FromOCaml)]
-#[ocaml(polymorphic_variant)]
+#[derive(FromOCaml, OCamlDescriber)]
+#[ocaml(polymorphic_variant, name = "movement_polymorphic")]
 enum PolymorphicMovement {
     Step {
         #[ocaml(as_ = "OCamlInt")]
@@ -44,27 +46,27 @@ enum PolymorphicMovement {
 }
 
 #[ocaml_interop::export]
-pub fn rust_twice(cr: &mut OCamlRuntime, num: OCaml<OCamlInt>) -> OCaml<OCamlInt> {
+pub fn twice(cr: &mut OCamlRuntime, num: OCaml<OCamlInt>) -> OCaml<OCamlInt> {
     let num: i64 = num.to_rust();
     unsafe { OCaml::of_i64_unchecked(num * 2) }
 }
 
 #[ocaml_interop::export]
-pub fn rust_twice_boxed_i64(cr: &mut OCamlRuntime, num: OCaml<OCamlInt64>) -> OCaml<OCamlInt64> {
+pub fn twice_boxed_i64(cr: &mut OCamlRuntime, num: OCaml<OCamlInt64>) -> OCaml<OCamlInt64> {
     let num: i64 = num.to_rust();
     let result = num * 2;
     result.to_ocaml(cr)
 }
 
 #[ocaml_interop::export]
-pub fn rust_twice_boxed_i32(cr: &mut OCamlRuntime, num: OCaml<OCamlInt32>) -> OCaml<OCamlInt32> {
+pub fn twice_boxed_i32(cr: &mut OCamlRuntime, num: OCaml<OCamlInt32>) -> OCaml<OCamlInt32> {
     let num: i32 = num.to_rust();
     let result = num * 2;
     result.to_ocaml(cr)
 }
 
 #[ocaml_interop::export(noalloc)]
-pub fn rust_add_unboxed_floats_noalloc(_cr: &OCamlRuntime, num: f64, num2: f64) -> f64 {
+pub fn add_unboxed_floats_noalloc(_cr: &OCamlRuntime, num: f64, num2: f64) -> f64 {
     num + num2
 }
 
@@ -77,7 +79,7 @@ unsafe impl FromOCaml<OCamlFloat> for Meters {
     }
 }
 
-#[derive(FromOCaml)]
+#[derive(FromOCaml, OCamlDescriber)]
 struct Distances {
     #[ocaml(as_ = "OCamlFloat")]
     first: Meters,
@@ -92,19 +94,19 @@ pub fn rust_total_distance_noalloc(_cr: &OCamlRuntime, distances: OCaml<Distance
 }
 
 #[ocaml_interop::export]
-pub fn rust_twice_boxed_float(cr: &mut OCamlRuntime, num: OCaml<OCamlFloat>) -> OCaml<OCamlFloat> {
+pub fn twice_boxed_float(cr: &mut OCamlRuntime, num: OCaml<OCamlFloat>) -> OCaml<OCamlFloat> {
     let num: f64 = num.to_rust();
     let result = num * 2.0;
     result.to_ocaml(cr)
 }
 
 #[ocaml_interop::export]
-pub fn rust_twice_unboxed_float(_cr: &mut OCamlRuntime, num: f64) -> f64 {
+pub fn twice_unboxed_float(_cr: &mut OCamlRuntime, num: f64) -> f64 {
     num * 2.0
 }
 
 #[ocaml_interop::export]
-pub fn rust_increment_bytes(
+pub fn increment_bytes(
     cr: &mut OCamlRuntime,
     bytes: OCaml<OCamlBytes>,
     first_n: OCaml<OCamlInt>,
@@ -121,7 +123,7 @@ pub fn rust_increment_bytes(
 }
 
 #[ocaml_interop::export]
-pub fn rust_increment_ints_list(
+pub fn increment_ints_list(
     cr: &mut OCamlRuntime,
     ints: OCaml<OCamlList<OCamlInt>>,
 ) -> OCaml<OCamlList<OCamlInt>> {
@@ -135,7 +137,7 @@ pub fn rust_increment_ints_list(
 }
 
 #[ocaml_interop::export]
-pub fn rust_increment_ints_uniform_array(
+pub fn increment_ints_uniform_array(
     cr: &mut OCamlRuntime,
     ints: OCaml<OCamlUniformArray<OCamlInt>>,
 ) -> OCaml<OCamlUniformArray<OCamlInt>> {
@@ -149,7 +151,7 @@ pub fn rust_increment_ints_uniform_array(
 }
 
 #[ocaml_interop::export]
-pub fn rust_increment_floats_uniform_array(
+pub fn increment_floats_uniform_array(
     cr: &mut OCamlRuntime,
     ints: OCaml<OCamlUniformArray<OCamlFloat>>,
 ) -> OCaml<OCamlUniformArray<OCamlFloat>> {
@@ -163,7 +165,7 @@ pub fn rust_increment_floats_uniform_array(
 }
 
 #[ocaml_interop::export]
-pub fn rust_increment_floats_float_array(
+pub fn increment_floats_float_array(
     cr: &mut OCamlRuntime,
     ints: OCaml<OCamlFloatArray>,
 ) -> OCaml<OCamlFloatArray> {
@@ -177,7 +179,7 @@ pub fn rust_increment_floats_float_array(
 }
 
 #[ocaml_interop::export]
-pub fn rust_make_tuple(
+pub fn make_tuple(
     cr: &mut OCamlRuntime,
     fst: OCaml<String>,
     snd: OCaml<OCamlInt>,
@@ -189,34 +191,28 @@ pub fn rust_make_tuple(
 }
 
 #[ocaml_interop::export]
-pub fn rust_make_some(cr: &mut OCamlRuntime, value: OCaml<String>) -> OCaml<Option<String>> {
+pub fn make_some(cr: &mut OCamlRuntime, value: OCaml<String>) -> OCaml<Option<String>> {
     let value: String = value.to_rust();
     let some_value = Some(value);
     some_value.to_ocaml(cr)
 }
 
 #[ocaml_interop::export]
-pub fn rust_make_ok(
-    cr: &mut OCamlRuntime,
-    value: OCaml<OCamlInt>,
-) -> OCaml<Result<OCamlInt, String>> {
+pub fn make_ok(cr: &mut OCamlRuntime, value: OCaml<OCamlInt>) -> OCaml<Result<OCamlInt, String>> {
     let value: i64 = value.to_rust();
     let ok_value: Result<i64, String> = Ok(value);
     ok_value.to_ocaml(cr)
 }
 
 #[ocaml_interop::export]
-pub fn rust_make_error(
-    cr: &mut OCamlRuntime,
-    value: OCaml<String>,
-) -> OCaml<Result<OCamlInt, String>> {
+pub fn make_error(cr: &mut OCamlRuntime, value: OCaml<String>) -> OCaml<Result<OCamlInt, String>> {
     let value: String = value.to_rust();
     let error_value: Result<i64, String> = Err(value);
     error_value.to_ocaml(cr)
 }
 
 #[ocaml_interop::export]
-pub fn rust_sleep_releasing(cr: &mut OCamlRuntime, millis: OCaml<OCamlInt>) {
+pub fn sleep_releasing(cr: &mut OCamlRuntime, millis: OCaml<OCamlInt>) {
     let millis: i64 = millis.to_rust();
     cr.releasing_runtime(|| thread::sleep(time::Duration::from_millis(millis as u64)));
 }
@@ -228,7 +224,7 @@ pub fn rust_sleep(cr: &mut OCamlRuntime, millis: OCaml<OCamlInt>) {
 }
 
 #[ocaml_interop::export]
-pub fn rust_string_of_movement(cr: &mut OCamlRuntime, movement: OCaml<Movement>) -> OCaml<String> {
+pub fn string_of_movement(cr: &mut OCamlRuntime, movement: OCaml<Movement>) -> OCaml<String> {
     let m = movement.to_rust();
     let s = match m {
         Movement::Step { count } => format!("Step({})", count),
@@ -242,7 +238,7 @@ pub fn rust_string_of_movement(cr: &mut OCamlRuntime, movement: OCaml<Movement>)
 }
 
 #[ocaml_interop::export]
-pub fn rust_string_of_polymorphic_movement(
+pub fn string_of_polymorphic_movement(
     cr: &mut OCamlRuntime,
     polymorphic_movement: OCaml<PolymorphicMovement>,
 ) -> OCaml<String> {
@@ -259,7 +255,7 @@ pub fn rust_string_of_polymorphic_movement(
 }
 
 #[ocaml_interop::export]
-pub fn rust_call_ocaml_closure(
+pub fn call_ocaml_closure(
     cr: &mut OCamlRuntime,
     ocaml_function: BoxRoot<fn(OCamlInt) -> OCamlInt>,
 ) -> OCaml<Result<OCamlInt, String>> {
@@ -292,7 +288,7 @@ pub fn rust_call_ocaml_closures_with_mixed_arguments(
 }
 
 #[ocaml_interop::export]
-pub fn rust_call_ocaml_closure_and_return_exn(
+pub fn call_ocaml_closure_and_return_exn(
     cr: &mut OCamlRuntime,
     ocaml_function: BoxRoot<fn(OCamlInt) -> OCamlInt>,
 ) -> OCaml<Result<OCamlInt, OCamlException>> {
@@ -311,8 +307,8 @@ pub fn rust_call_ocaml_closure_and_return_exn(
     }
 }
 
-#[ocaml_interop::export(bytecode = "rust_rust_add_7ints_byte")]
-pub fn rust_rust_add_7ints(
+#[ocaml_interop::export(bytecode = "rust_add_7ints_byte")]
+pub fn rust_add_7ints(
     cr: &mut OCamlRuntime,
     int1: OCaml<OCamlInt>,
     int2: OCaml<OCamlInt>,
@@ -333,7 +329,7 @@ pub fn rust_rust_add_7ints(
 }
 
 #[ocaml_interop::export]
-pub fn rust_should_panic_with_message(
+pub fn should_panic_with_message(
     cr: &mut OCamlRuntime,
     message: OCaml<String>,
     should_panic: OCaml<bool>,
@@ -387,7 +383,7 @@ pub fn rust_twice_in_other_thread(cr: &mut OCamlRuntime, num: OCaml<OCamlInt>) -
 }
 
 #[ocaml_interop::export]
-pub fn rust_panic_while_releasing_lock(
+pub fn panic_while_releasing_lock(
     cr: &mut OCamlRuntime,
     message: OCaml<String>,
     should_panic: OCaml<bool>,
@@ -522,4 +518,133 @@ pub fn rust_return_noalloc(_cr: &OCamlRuntime, num: f64) -> f64 {
         return 0.0;
     }
     num
+}
+
+// --- Portfolio Management Types and Functions for OCaml Interop ---
+
+#[derive(FromOCaml, ToOCaml, DefaultOCamlMapping, OCamlDescriber, PartialEq, Eq)]
+pub enum Currency {
+    USD,
+    EUR,
+    GBP,
+    JPY,
+    BTC,
+    ETH,
+}
+
+#[derive(FromOCaml, ToOCaml, DefaultOCamlMapping, OCamlDescriber)]
+pub struct Asset {
+    pub symbol: String,
+    pub name: String,
+    pub currency: Currency,
+}
+
+#[derive(FromOCaml, ToOCaml, DefaultOCamlMapping, OCamlDescriber)]
+pub struct Position {
+    pub asset: Asset,
+    pub quantity: f64,
+    pub price_per_unit: f64,
+}
+
+#[derive(FromOCaml, ToOCaml, OCamlDescriber)]
+pub struct Portfolio {
+    pub id: String,
+    pub name: String,
+    pub positions: Vec<Position>,
+}
+
+#[ocaml_interop::export]
+pub fn create_asset(
+    cr: &mut OCamlRuntime,
+    symbol: OCaml<String>,
+    name: OCaml<String>,
+    currency: OCaml<Currency>,
+) -> OCaml<Asset> {
+    let asset = Asset {
+        symbol: symbol.to_rust(),
+        name: name.to_rust(),
+        currency: currency.to_rust(),
+    };
+    asset.to_ocaml(cr)
+}
+
+#[ocaml_interop::export]
+pub fn create_position(
+    cr: &mut OCamlRuntime,
+    asset: OCaml<Asset>,
+    quantity: OCaml<OCamlFloat>,
+    price_per_unit: OCaml<OCamlFloat>,
+) -> OCaml<Position> {
+    let position = Position {
+        asset: asset.to_rust(),
+        quantity: quantity.to_rust(),
+        price_per_unit: price_per_unit.to_rust(),
+    };
+    position.to_ocaml(cr)
+}
+
+#[ocaml_interop::export]
+pub fn create_portfolio(
+    cr: &mut OCamlRuntime,
+    id: OCaml<String>,
+    name: OCaml<String>,
+    positions: OCaml<OCamlList<Position>>,
+) -> OCaml<Portfolio> {
+    let portfolio = Portfolio {
+        id: id.to_rust(),
+        name: name.to_rust(),
+        positions: positions.to_rust(),
+    };
+    portfolio.to_ocaml(cr)
+}
+
+#[ocaml_interop::export]
+pub fn add_position_to_portfolio(
+    cr: &mut OCamlRuntime,
+    portfolio: OCaml<Portfolio>,
+    position: OCaml<Position>,
+) -> OCaml<Portfolio> {
+    let mut port: Portfolio = portfolio.to_rust();
+    port.positions.push(position.to_rust());
+    port.to_ocaml(cr)
+}
+
+#[ocaml_interop::export]
+pub fn calculate_position_value(
+    cr: &mut OCamlRuntime,
+    position: OCaml<Position>,
+) -> OCaml<OCamlFloat> {
+    let pos: Position = position.to_rust();
+    let value = pos.quantity * pos.price_per_unit;
+    value.to_ocaml(cr)
+}
+
+#[ocaml_interop::export]
+pub fn calculate_portfolio_value(
+    cr: &mut OCamlRuntime,
+    portfolio: OCaml<Portfolio>,
+) -> OCaml<OCamlFloat> {
+    let port: Portfolio = portfolio.to_rust();
+    let total: f64 = port
+        .positions
+        .iter()
+        .map(|p| p.quantity * p.price_per_unit)
+        .sum();
+    total.to_ocaml(cr)
+}
+
+#[ocaml_interop::export]
+pub fn filter_positions_by_currency(
+    cr: &mut OCamlRuntime,
+    portfolio: OCaml<Portfolio>,
+    currency: OCaml<Currency>,
+) -> OCaml<OCamlList<Position>> {
+    let port: Portfolio = portfolio.to_rust();
+    let currency: Currency = currency.to_rust();
+    let filtered: Vec<Position> = port
+        .positions
+        .into_iter()
+        .filter(|p| p.asset.currency == currency)
+        .collect();
+    filtered.to_ocaml(cr)
 }

@@ -52,11 +52,11 @@ external panic_with : string -> unit = "rust_panic_with_byte" "rust_panic_with"
    have primitive arguments *)
 
 external twice_float : (float[@unboxed]) -> (float[@unboxed])
-  = "__ocaml_interop_rust_twice_unboxed_float_byte" "rust_twice_unboxed_float"
+  = "__ocaml_interop_twice_unboxed_float_byte" "twice_unboxed_float"
 
 external add_floats : (float[@unboxed]) -> (float[@unboxed]) -> (float[@unboxed])
-  = "__ocaml_interop_rust_add_unboxed_floats_noalloc_byte"
-    "rust_add_unboxed_floats_noalloc"
+  = "__ocaml_interop_add_unboxed_floats_noalloc_byte"
+    "add_unboxed_floats_noalloc"
 [@@noalloc]
 
 external return_same : string -> (bool[@untagged]) -> string
