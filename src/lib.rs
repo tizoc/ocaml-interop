@@ -139,7 +139,7 @@ pub use crate::mlvalues::{
     OCamlInt32, OCamlInt64, OCamlList, OCamlUniformArray, RawOCaml,
 };
 pub use crate::runtime::{OCamlRuntime, OCamlRuntimeStartupGuard};
-pub use crate::value::{OCaml, OCamlParam, RefOrRooted};
+pub use crate::value::{OCaml, OCamlParam};
 
 /// Exports a Rust function to OCaml.
 ///

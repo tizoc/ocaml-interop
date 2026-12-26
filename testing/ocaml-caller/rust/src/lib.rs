@@ -3,8 +3,8 @@
 
 use ocaml_interop::{
     alloc_error, alloc_ok, BoxRoot, FromOCaml, OCaml, OCamlBytes, OCamlException, OCamlFloat,
-    OCamlFloatArray, OCamlInt, OCamlInt32, OCamlInt64, OCamlList, OCamlRuntime, OCamlUniformArray,
-    ToOCaml,
+    OCamlFloatArray, OCamlInt, OCamlInt32, OCamlInt64, OCamlList, OCamlRef, OCamlRuntime,
+    OCamlUniformArray, ToOCaml,
 };
 use std::{
     sync::atomic::{AtomicUsize, Ordering},
@@ -269,6 +269,27 @@ pub fn rust_call_ocaml_closure(
         .map(|call_result| call_result.to_rust())
         .map_err(|exception| exception.message().unwrap_or("no message".to_string()));
     call_result.to_ocaml(cr)
+}
+
+/// The arguments are values that are already rooted, and others that have to be converted.
+#[ocaml_interop::export]
+#[allow(clippy::type_complexity)]
+pub fn rust_call_ocaml_closures_with_mixed_arguments(
+    cr: &mut OCamlRuntime,
+    concat_2: BoxRoot<fn(String, String) -> String>,
+    concat_4: BoxRoot<fn(String, String, String, String) -> String>,
+    text: BoxRoot<String>,
+) -> OCaml<(String, String)> {
+    let text_ref: OCamlRef<String> = &text;
+    let result_2: String = match concat_2.try_call(cr, &text, "a") {
+        Ok(result) => result.to_rust(),
+        Err(exception) => panic!("{:?}", exception.message()),
+    };
+    let result_4: String = match concat_4.try_call(cr, text_ref, "b", &text_ref, "c".to_owned()) {
+        Ok(result) => result.to_rust(),
+        Err(exception) => panic!("{:?}", exception.message()),
+    };
+    (result_2, result_4).to_ocaml(cr)
 }
 
 #[ocaml_interop::export]

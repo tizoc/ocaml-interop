@@ -27,8 +27,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - **Breaking**: Functions declared with `ocaml!` are generic now, to accept both `OCamlRef` arguments and Rust values:
     * They can't be used where a function pointer is expected. Wrap the call in a closure instead.
-    * References to an `OCamlRef` are not accepted. Pass `ocaml_ref` instead of `&ocaml_ref`.
     * They can have up to 32 parameters.
+- `BoxRoot::try_call` doesn't create new roots for the arguments that are already rooted.
 - **Breaking**: Converting an `i64` into an `OCamlInt` panics if the value doesn't fit in the 63 bits of an OCaml `int`.
   Before, the result was another number. Use `OCaml::of_i64` to handle the error, or `OCamlInt64` for the whole range.
 

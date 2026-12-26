@@ -565,47 +565,48 @@ impl<'a> OCaml<'a, OCamlException> {
 
 // Functions
 
-pub enum RefOrRooted<'a, 'b, T: 'static> {
-    Ref(&'a OCamlRef<'b, T>),
-    Root(BoxRoot<T>),
+/// An argument for an OCaml function that has a parameter of type `OCamlValue`.
+///
+/// It is implemented by all the types that can be converted with [`ToOCaml`](crate::ToOCaml),
+/// and by the references to them. This includes [`BoxRoot`] and [`OCamlRef`], which are used
+/// directly because their values are already rooted. The other values are converted and rooted.
+pub trait OCamlParam<RustValue, OCamlValue: 'static> {
+    /// Obtains a reference to the OCaml value, that can be used while the runtime allocates.
+    ///
+    /// If the value has to be rooted, `root` is where the new root is stored.
+    fn to_rooted<'r>(
+        &'r self,
+        cr: &mut OCamlRuntime,
+        root: &'r mut Option<BoxRoot<OCamlValue>>,
+    ) -> OCamlRef<'r, OCamlValue>;
 }
 
-impl<T: 'static> RefOrRooted<'_, '_, T> {
-    unsafe fn get_raw(&self) -> RawOCaml {
-        match self {
-            RefOrRooted::Ref(a) => a.get_raw(),
-            RefOrRooted::Root(a) => a.get_raw(),
+impl<RustValue, OCamlValue: 'static> OCamlParam<RustValue, OCamlValue> for RustValue
+where
+    RustValue: crate::ToOCaml<OCamlValue>,
+{
+    fn to_rooted<'r>(
+        &'r self,
+        cr: &mut OCamlRuntime,
+        root: &'r mut Option<BoxRoot<OCamlValue>>,
+    ) -> OCamlRef<'r, OCamlValue> {
+        match self.as_rooted() {
+            Some(ocaml_ref) => ocaml_ref,
+            None => root.insert(self.to_boxroot(cr)),
         }
     }
 }
 
-pub trait OCamlParam<'a, 'b, RustValue, OCamlValue> {
-    fn to_rooted(self, cr: &mut OCamlRuntime) -> RefOrRooted<'a, 'b, OCamlValue>;
-}
-
-impl<'a, 'b, OCamlValue> OCamlParam<'a, 'b, (), OCamlValue> for &'a OCamlRef<'b, OCamlValue> {
-    fn to_rooted(self, _: &mut OCamlRuntime) -> RefOrRooted<'a, 'b, OCamlValue> {
-        RefOrRooted::Ref(self)
-    }
-}
-
-impl<'a, 'b, RustValue, OCamlValue> OCamlParam<'a, 'b, RustValue, OCamlValue> for &RustValue
+impl<RustValue, OCamlValue: 'static> OCamlParam<RustValue, OCamlValue> for &RustValue
 where
     RustValue: crate::ToOCaml<OCamlValue>,
 {
-    fn to_rooted(self, cr: &mut OCamlRuntime) -> RefOrRooted<'a, 'b, OCamlValue> {
-        let boxroot = self.to_boxroot(cr);
-        RefOrRooted::Root(boxroot)
-    }
-}
-
-impl<'a, 'b, RustValue, OCamlValue> OCamlParam<'a, 'b, RustValue, OCamlValue> for RustValue
-where
-    RustValue: crate::ToOCaml<OCamlValue>,
-{
-    fn to_rooted(self, cr: &mut OCamlRuntime) -> RefOrRooted<'a, 'b, OCamlValue> {
-        let boxroot = self.to_boxroot(cr);
-        RefOrRooted::Root(boxroot)
+    fn to_rooted<'r>(
+        &'r self,
+        cr: &mut OCamlRuntime,
+        root: &'r mut Option<BoxRoot<OCamlValue>>,
+    ) -> OCamlRef<'r, OCamlValue> {
+        OCamlParam::<RustValue, OCamlValue>::to_rooted(*self, cr, root)
     }
 }
 
@@ -617,17 +618,20 @@ macro_rules! try_call_impl {
     ) => {
         $(
             #[allow(non_camel_case_types)]
-            impl<'c, $($ot),+, RetT> BoxRoot<fn($($ot,)+) -> RetT> {
+            impl<'c, $($ot: 'static),+, RetT> BoxRoot<fn($($ot,)+) -> RetT> {
                 /// Calls the OCaml closure, converting the arguments to OCaml if necessary
-                pub fn try_call<'a, 'b: 'a, $($argname),* $(,$rt)* >(
+                pub fn try_call<$($argname),* $(,$rt)* >(
                     &self,
                     cr: &'c mut OCamlRuntime,
                     $($argname: $argname),+
                 ) -> Result<OCaml<'c, RetT>, OCaml<'c, OCamlException>>
                 where
-                    $($argname: OCamlParam<'a, 'b, $rt, $ot>),+
+                    $($argname: OCamlParam<$rt, $ot>),+
                 {
-                    $(let $argname = $argname.to_rooted(cr);)*
+                    $(
+                        let mut root = None;
+                        let $argname = $argname.to_rooted(cr, &mut root);
+                    )*
 
                     let result = unsafe { $method(self.get_raw(), $($argname.get_raw()),+) };
                     match unsafe { OCaml::of_exception_result(cr, result) } {
@@ -640,17 +644,20 @@ macro_rules! try_call_impl {
         $(
             #[allow(clippy::too_many_arguments)]
             #[allow(non_camel_case_types)]
-            impl<'c, $($ot2,)* RetT> BoxRoot<fn($($ot2,)*) -> RetT> {
+            impl<'c, $($ot2: 'static,)* RetT> BoxRoot<fn($($ot2,)*) -> RetT> {
                 /// Calls the OCaml closure, converting the arguments to OCaml if necessary
-                pub fn try_call<'a, 'b: 'a, $($argname2),* $(,$rt2)* >(
+                pub fn try_call<$($argname2),* $(,$rt2)* >(
                     &self,
                     cr: &'c mut OCamlRuntime,
                     $($argname2: $argname2),*
                 ) -> Result<OCaml<'c, RetT>, OCaml<'c, OCamlException>>
                 where
-                    $($argname2: OCamlParam<'a, 'b, $rt2, $ot2>),*
+                    $($argname2: OCamlParam<$rt2, $ot2>),*
                 {
-                    $(let $argname2 = $argname2.to_rooted(cr);)*
+                    $(
+                        let mut root = None;
+                        let $argname2 = $argname2.to_rooted(cr, &mut root);
+                    )*
 
                     let mut args = unsafe {
                         [$($argname2.get_raw()),*]

@@ -43,16 +43,13 @@ macro_rules! ocaml {
     ($vis:vis fn $name:ident(
         $arg:ident: $typ:ty $(,)?
     ) $(-> $rtyp:ty)?; $($t:tt)*) => {
-        $vis fn $name<'a, 'b: 'a, RustT>(
-            cr: &'a mut $crate::OCamlRuntime,
-            $arg: impl $crate::OCamlParam<'a, 'b, RustT, $typ>,
+        $vis fn $name<RustT>(
+            cr: &mut $crate::OCamlRuntime,
+            $arg: impl $crate::OCamlParam<RustT, $typ>,
         ) -> $crate::BoxRoot<$crate::default_to_unit!($($rtyp)?)> {
             $crate::ocaml_closure_reference!(closure, $name);
-            let rooted_arg = $arg.to_rooted(cr);
-            let ocaml_ref = match rooted_arg {
-                $crate::RefOrRooted::Ref(r) => r,
-                $crate::RefOrRooted::Root(ref root) => &**root,
-            };
+            let mut root = None;
+            let ocaml_ref = $arg.to_rooted(cr, &mut root);
             $crate::BoxRoot::new(closure.call(cr, ocaml_ref))
         }
 
@@ -63,22 +60,16 @@ macro_rules! ocaml {
         $arg1:ident: $typ1:ty,
         $arg2:ident: $typ2:ty $(,)?
     ) $(-> $rtyp:ty)?; $($t:tt)*) => {
-        $vis fn $name<'a, 'b: 'a, RustT1, RustT2>(
-            cr: &'a mut $crate::OCamlRuntime,
-            $arg1: impl $crate::OCamlParam<'a, 'b, RustT1, $typ1>,
-            $arg2: impl $crate::OCamlParam<'a, 'b, RustT2, $typ2>,
+        $vis fn $name<RustT1, RustT2>(
+            cr: &mut $crate::OCamlRuntime,
+            $arg1: impl $crate::OCamlParam<RustT1, $typ1>,
+            $arg2: impl $crate::OCamlParam<RustT2, $typ2>,
         ) -> $crate::BoxRoot<$crate::default_to_unit!($($rtyp)?)> {
             $crate::ocaml_closure_reference!(closure, $name);
-            let rooted_arg1 = $arg1.to_rooted(cr);
-            let rooted_arg2 = $arg2.to_rooted(cr);
-            let ocaml_ref1 = match rooted_arg1 {
-                $crate::RefOrRooted::Ref(r) => r,
-                $crate::RefOrRooted::Root(ref root) => &**root,
-            };
-            let ocaml_ref2 = match rooted_arg2 {
-                $crate::RefOrRooted::Ref(r) => r,
-                $crate::RefOrRooted::Root(ref root) => &**root,
-            };
+            let mut root1 = None;
+            let mut root2 = None;
+            let ocaml_ref1 = $arg1.to_rooted(cr, &mut root1);
+            let ocaml_ref2 = $arg2.to_rooted(cr, &mut root2);
             $crate::BoxRoot::new(closure.call2(cr, ocaml_ref1, ocaml_ref2))
         }
 
@@ -90,28 +81,19 @@ macro_rules! ocaml {
         $arg2:ident: $typ2:ty,
         $arg3:ident: $typ3:ty $(,)?
     ) $(-> $rtyp:ty)?; $($t:tt)*) => {
-        $vis fn $name<'a, 'b: 'a, RustT1, RustT2, RustT3>(
-            cr: &'a mut $crate::OCamlRuntime,
-            $arg1: impl $crate::OCamlParam<'a, 'b, RustT1, $typ1>,
-            $arg2: impl $crate::OCamlParam<'a, 'b, RustT2, $typ2>,
-            $arg3: impl $crate::OCamlParam<'a, 'b, RustT3, $typ3>,
+        $vis fn $name<RustT1, RustT2, RustT3>(
+            cr: &mut $crate::OCamlRuntime,
+            $arg1: impl $crate::OCamlParam<RustT1, $typ1>,
+            $arg2: impl $crate::OCamlParam<RustT2, $typ2>,
+            $arg3: impl $crate::OCamlParam<RustT3, $typ3>,
         ) -> $crate::BoxRoot<$crate::default_to_unit!($($rtyp)?)> {
             $crate::ocaml_closure_reference!(closure, $name);
-            let rooted_arg1 = $arg1.to_rooted(cr);
-            let rooted_arg2 = $arg2.to_rooted(cr);
-            let rooted_arg3 = $arg3.to_rooted(cr);
-            let ocaml_ref1 = match rooted_arg1 {
-                $crate::RefOrRooted::Ref(r) => r,
-                $crate::RefOrRooted::Root(ref root) => &**root,
-            };
-            let ocaml_ref2 = match rooted_arg2 {
-                $crate::RefOrRooted::Ref(r) => r,
-                $crate::RefOrRooted::Root(ref root) => &**root,
-            };
-            let ocaml_ref3 = match rooted_arg3 {
-                $crate::RefOrRooted::Ref(r) => r,
-                $crate::RefOrRooted::Root(ref root) => &**root,
-            };
+            let mut root1 = None;
+            let mut root2 = None;
+            let mut root3 = None;
+            let ocaml_ref1 = $arg1.to_rooted(cr, &mut root1);
+            let ocaml_ref2 = $arg2.to_rooted(cr, &mut root2);
+            let ocaml_ref3 = $arg3.to_rooted(cr, &mut root3);
             $crate::BoxRoot::new(closure.call3(cr, ocaml_ref1, ocaml_ref2, ocaml_ref3))
         }
 
@@ -156,17 +138,14 @@ macro_rules! ocaml_function_with_many_params {
         [$vis:vis fn $name:ident $(-> $rtyp:ty)?] [$(($arg:ident: $typ:ty, $rust_typ:ident))+] []
         [$($rust_typs:ident)*]
     ) => {
-        $vis fn $name<'a, 'b: 'a, $($rust_typ),+>(
-            cr: &'a mut $crate::OCamlRuntime,
-            $($arg: impl $crate::OCamlParam<'a, 'b, $rust_typ, $typ>),+
+        $vis fn $name<$($rust_typ),+>(
+            cr: &mut $crate::OCamlRuntime,
+            $($arg: impl $crate::OCamlParam<$rust_typ, $typ>),+
         ) -> $crate::BoxRoot<$crate::default_to_unit!($($rtyp)?)> {
             $crate::ocaml_closure_reference!(closure, $name);
-            $(let $arg = $arg.to_rooted(cr);)+
             $(
-                let $arg = match $arg {
-                    $crate::RefOrRooted::Ref(r) => r,
-                    $crate::RefOrRooted::Root(ref root) => &**root,
-                };
+                let mut root = None;
+                let $arg = $arg.to_rooted(cr, &mut root);
             )+
             // Nothing can allocate between this and the call
             $crate::BoxRoot::new(closure.call_n(cr, &mut [$(unsafe { $arg.get_raw() }),+]))

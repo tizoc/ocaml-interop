@@ -82,6 +82,12 @@ module Rust = struct
   external call_ocaml_closure : (int -> int) -> (int, string) result
     = "rust_call_ocaml_closure"
 
+  external call_ocaml_closures_with_mixed_arguments :
+    (string -> string -> string) ->
+    (string -> string -> string -> string -> string) ->
+    string ->
+    string * string = "rust_call_ocaml_closures_with_mixed_arguments"
+
   external call_ocaml_closure_and_return_exn : (int -> int) -> (int, exn) result
     = "rust_call_ocaml_closure_and_return_exn"
 
@@ -253,6 +259,23 @@ let test_call_ocaml_closure () =
   in
   Alcotest.(check (list (result int string))) "Call a closure" expected result
 
+let test_call_ocaml_closures_with_mixed_arguments () =
+  (* The collections happen while Rust has the arguments of the next calls *)
+  let concat args =
+    Gc.compact ();
+    String.concat "," args
+  in
+  for i = 1 to 20 do
+    let text = string_of_int i in
+    Alcotest.(check (pair string string))
+      "Results"
+      (text ^ ",a", String.concat "," [ text; "b"; text; "c" ])
+      (Rust.call_ocaml_closures_with_mixed_arguments
+         (fun a b -> concat [ a; b ])
+         (fun a b c d -> concat [ a; b; c; d ])
+         text)
+  done
+
 let test_call_ocaml_closure_and_return_exn () =
   let expected =
     [ Ok 1; Error (Failure "some error message"); Error Not_found ]
@@ -409,6 +432,8 @@ let () =
           test_case "Rust.string_of_polymorphic_movement" `Quick
             test_interpret_polymorphic_movement;
           test_case "Rust.call_ocaml_closure" `Quick test_call_ocaml_closure;
+          test_case "Rust.call_ocaml_closures_with_mixed_arguments" `Quick
+            test_call_ocaml_closures_with_mixed_arguments;
           test_case "Rust.call_ocaml_closure_and_return_exn" `Quick
             test_call_ocaml_closure_and_return_exn;
           test_case "Rust.rust_rust_add_7ints" `Quick test_byte_function;

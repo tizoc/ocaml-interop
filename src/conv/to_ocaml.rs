@@ -45,17 +45,33 @@ pub unsafe trait ToOCaml<T> {
 
     /// Convert to OCaml value.
     fn to_ocaml<'a>(&self, cr: &'a mut OCamlRuntime) -> OCaml<'a, T>;
+
+    /// The OCaml value, if this is a reference to one that is already rooted.
+    ///
+    /// It makes it possible to pass the value to OCaml functions without rooting it again.
+    #[doc(hidden)]
+    fn as_rooted(&self) -> Option<OCamlRef<'_, T>> {
+        None
+    }
 }
 
 unsafe impl<T> ToOCaml<T> for OCamlRef<'_, T> {
     fn to_ocaml<'a>(&self, cr: &'a mut OCamlRuntime) -> OCaml<'a, T> {
         unsafe { OCaml::new(cr, self.get_raw()) }
     }
+
+    fn as_rooted(&self) -> Option<OCamlRef<'_, T>> {
+        Some(self)
+    }
 }
 
 unsafe impl<T> ToOCaml<T> for BoxRoot<T> {
     fn to_ocaml<'a>(&self, cr: &'a mut OCamlRuntime) -> OCaml<'a, T> {
         self.get(cr)
+    }
+
+    fn as_rooted(&self) -> Option<OCamlRef<'_, T>> {
+        Some(self)
     }
 }
 

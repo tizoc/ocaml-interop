@@ -5,8 +5,17 @@
 //! and after that is in `tests/runtime_lifecycle.rs`, because it needs its own process.
 
 use crate::{twice, with_domain_lock};
-use ocaml_interop::{ocaml, BoxRoot, OCaml, OCamlFloat, OCamlInt, OCamlRuntime, ToOCaml};
+use ocaml_interop::{
+    ocaml, BoxRoot, OCaml, OCamlFloat, OCamlInt, OCamlParam, OCamlRef, OCamlRuntime, ToOCaml,
+};
 use std::panic::{catch_unwind, AssertUnwindSafe};
+
+mod functions {
+    ocaml_interop::ocaml! {
+        pub fn twice(num: ocaml_interop::OCamlInt) -> ocaml_interop::OCamlInt;
+    }
+}
+use functions::twice as twice_raw;
 
 ocaml! {
     fn register_late_function(unit: ());
@@ -93,6 +102,39 @@ mod many_parameters {
             assert_eq!(result.to_rust::<String>(cr), "owned 2 1 4 5 6 7 8 9 text");
         });
     }
+}
+
+#[test]
+fn test_rooted_arguments_are_used_directly() {
+    /// Tells if the reference that the function receives is the one that was passed.
+    fn is_same<RustT, T: 'static>(
+        cr: &mut OCamlRuntime,
+        arg: impl OCamlParam<RustT, T>,
+        original: OCamlRef<T>,
+    ) -> bool {
+        std::ptr::eq(arg.to_rooted(cr, &mut None), original)
+    }
+
+    with_domain_lock(|cr| {
+        let root: BoxRoot<OCamlInt> = 21i64.to_boxroot(cr);
+        let ocaml_ref: OCamlRef<OCamlInt> = &root;
+
+        assert!(is_same(cr, &root, ocaml_ref));
+        assert!(is_same(cr, ocaml_ref, ocaml_ref));
+        assert!(is_same(cr, &ocaml_ref, ocaml_ref));
+        assert!(!is_same(cr, 21i64, ocaml_ref));
+        assert!(!is_same(cr, &21i64, ocaml_ref));
+
+        for result in [
+            twice_raw(cr, &root),
+            twice_raw(cr, ocaml_ref),
+            twice_raw(cr, &ocaml_ref),
+            twice_raw(cr, 21i64),
+            twice_raw(cr, &21i64),
+        ] {
+            assert_eq!(result.to_rust::<i64>(cr), 42);
+        }
+    });
 }
 
 #[test]

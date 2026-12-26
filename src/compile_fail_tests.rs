@@ -28,6 +28,21 @@ pub struct LivenessFailureCheck;
 /// ```
 pub struct NoStaticDerefsForNonImmediates;
 
+// Checks the same for the references that are obtained explicitly. These ones are passed to
+// the function without rooting the value, because OCamlRef is assumed to be a reference to a
+// rooted one.
+// Must fail with:
+// error[E0499]: cannot borrow `*cr` as mutable more than once at a time
+/// ```compile_fail
+/// # use ocaml_interop::*;
+/// # ocaml! { fn ocaml_function(arg1: String) -> String; }
+/// # fn test(cr: &'static mut OCamlRuntime) {
+/// let arg1: OCaml<String> = "test".to_ocaml(cr);
+/// let _ = ocaml_function(cr, arg1.as_ref());
+/// # }
+/// ```
+pub struct NoReferencesToUnrootedArguments;
+
 // Must fail with:
 // error[E0499]: cannot borrow `*cr` as mutable more than once at a time
 /// ```compile_fail
