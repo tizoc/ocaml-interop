@@ -172,7 +172,7 @@ overhead of boxing these values. The table below summarizes these direct mapping
 | `i32`     | `int32`           | `[@@unboxed]` (or on arg/ret type)   |
 | `bool`    | `bool`            | `[@untagged]` (or on arg/ret type)    |
 | `isize`   | `int`             | `[@untagged]` (or on arg/ret type)    |
-| `()`      | `unit`            | (Usually implicit for return; can be used for arguments) |
+| `()`      | `unit`            | None, it must not be `[@untagged]`    |
 
 **Note:** When using `[@@unboxed]` on the OCaml `external` function declaration, it applies to all
 eligible arguments and the return type. Alternatively, attributes like `(float [@unboxed])` or
