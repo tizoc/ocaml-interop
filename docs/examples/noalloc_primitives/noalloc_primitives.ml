@@ -1,17 +1,28 @@
 (* OCaml-calls-Rust: noalloc_primitives example *)
 
 (* External declarations for Rust functions exported with noalloc *)
-external rust_process_float : float -> float = "" "rust_process_float" [@@noalloc] [@@unboxed]
-external rust_process_int64 : int64 -> int64 = "" "rust_process_int64" [@@noalloc] [@@unboxed]
-external rust_process_bool : (bool [@untagged]) -> (bool [@untagged]) = "" "rust_process_bool" [@@noalloc]
+external rust_process_float : float -> float =
+  "__ocaml_interop_rust_process_float_byte" "rust_process_float" [@@noalloc] [@@unboxed]
+external rust_process_int64 : int64 -> int64 =
+  "__ocaml_interop_rust_process_int64_byte" "rust_process_int64" [@@noalloc] [@@unboxed]
+external rust_process_bool : (bool [@untagged]) -> (bool [@untagged]) =
+  "__ocaml_interop_rust_process_bool_byte" "rust_process_bool" [@@noalloc]
 (* unit is not a primitive type for the Rust function, so it must not be [@untagged] *)
 external rust_process_unit_to_unit : unit -> unit = "rust_process_unit_to_unit" [@@noalloc]
-external rust_process_isize : (int [@untagged]) -> (int [@untagged]) = "" "rust_process_isize" [@@noalloc]
-external rust_process_i32 : int32 -> int32 = "" "rust_process_i32" [@@noalloc] [@@unboxed]
+external rust_process_isize : (int [@untagged]) -> (int [@untagged]) =
+  "__ocaml_interop_rust_process_isize_byte" "rust_process_isize" [@@noalloc]
+external rust_process_i32 : int32 -> int32 =
+  "__ocaml_interop_rust_process_i32_byte" "rust_process_i32" [@@noalloc] [@@unboxed]
 
-external rust_combine_primitives_noalloc : (float [@unboxed]) -> (int64 [@unboxed]) -> (bool [@untagged]) -> (int64 [@unboxed]) = "" "rust_combine_primitives_noalloc" [@@noalloc]
-external rust_select_i64_noalloc : (float [@unboxed]) -> (int64 [@unboxed]) -> (bool [@untagged]) -> (int64 [@unboxed]) = "" "rust_select_i64_noalloc" [@@noalloc]
-external rust_log_primitives_noalloc : (float [@unboxed]) -> (int64 [@unboxed]) -> (bool [@untagged]) -> unit = "" "rust_log_primitives_noalloc" [@@noalloc]
+external rust_combine_primitives_noalloc :
+  (float [@unboxed]) -> (int64 [@unboxed]) -> (bool [@untagged]) -> (int64 [@unboxed]) =
+  "__ocaml_interop_rust_combine_primitives_noalloc_byte" "rust_combine_primitives_noalloc" [@@noalloc]
+external rust_select_i64_noalloc :
+  (float [@unboxed]) -> (int64 [@unboxed]) -> (bool [@untagged]) -> (int64 [@unboxed]) =
+  "__ocaml_interop_rust_select_i64_noalloc_byte" "rust_select_i64_noalloc" [@@noalloc]
+external rust_log_primitives_noalloc :
+  (float [@unboxed]) -> (int64 [@unboxed]) -> (bool [@untagged]) -> unit =
+  "__ocaml_interop_rust_log_primitives_noalloc_byte" "rust_log_primitives_noalloc" [@@noalloc]
 
 let () =
   print_endline "--- OCaml calling Rust (noalloc examples) ---"; flush stdout;

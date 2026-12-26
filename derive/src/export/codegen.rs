@@ -5,7 +5,7 @@ use quote::{format_ident, quote, quote_spanned};
 use syn::{spanned::Spanned, Error};
 
 use crate::export::{
-    core::{ExportedFnData, InteropTypeDetail, PrimitiveInteropType},
+    core::{ExportedFnData, InteropTypeDetail, PrimitiveInteropType, ProcessedArg},
     returns::body_as_expression,
 };
 
@@ -138,7 +138,7 @@ const MAX_DIRECT_BYTECODE_ARGS: usize = 5;
 /// Generate the expression that converts an argument received by the bytecode function
 /// into what the native function expects
 fn process_bytecode_argument(
-    p_arg: &crate::export::core::ProcessedArg,
+    p_arg: &ProcessedArg,
     raw_val_ident: &syn::Ident,
 ) -> Result<TokenStream, Error> {
     match &p_arg.type_detail {
@@ -158,12 +158,28 @@ fn process_bytecode_argument(
     }
 }
 
+/// The type of a parameter of the native function, as it is declared by [`process_function_arguments`]
+fn native_param_type(arg: &ProcessedArg) -> TokenStream {
+    match &arg.type_detail {
+        InteropTypeDetail::Primitive {
+            primitive_type: PrimitiveInteropType::Bool,
+            ..
+        } => quote! { isize },
+        InteropTypeDetail::Primitive {
+            original_rust_type, ..
+        } => quote! { #original_rust_type },
+        _ => quote! { ::ocaml_interop::RawOCaml },
+    }
+}
+
 /// Generate bytecode version of the function if requested
 fn generate_bytecode_function(
     data: &ExportedFnData,
     bytecode_fn_name: &syn::Ident,
 ) -> Result<TokenStream, Error> {
     let native_fn_name = &data.native_fn_name;
+    let native_param_types = data.processed_args.iter().map(native_param_type);
+    let (native_return_type, _) = process_return_type(data)?;
     let visibility = &data.visibility;
     let arg_count = data.processed_args.len();
 
@@ -193,19 +209,19 @@ fn generate_bytecode_function(
         (quote! {}, params, quote! {})
     } else {
         let params = quote! {
-            argv: *mut ::ocaml_interop::RawOCaml,
-            argn: ::std::os::raw::c_int
+            __ocaml_interop_argv: *mut ::ocaml_interop::RawOCaml,
+            __ocaml_interop_argn: ::core::ffi::c_int
         };
         let indices = 0..arg_count;
         let setup = quote! {
             if cfg!(debug_assertions) {
-                if (argn as usize) != #arg_count {
+                if (__ocaml_interop_argn as usize) != #arg_count {
                     panic!("Bytecode function '{}' called with incorrect number of arguments: expected {}, got {}.",
-                           stringify!(#bytecode_fn_name), #arg_count, argn);
+                           stringify!(#bytecode_fn_name), #arg_count, __ocaml_interop_argn);
                 }
             }
             #(
-                let #raw_arg_idents = unsafe { ::core::ptr::read(argv.add(#indices)) };
+                let #raw_arg_idents = unsafe { ::core::ptr::read(__ocaml_interop_argv.add(#indices)) };
             )*
         };
         // Only the OCaml runtime calls this function
@@ -214,13 +230,38 @@ fn generate_bytecode_function(
     };
 
     Ok(quote! {
+        #[doc(hidden)]
         #[no_mangle]
         #attrs
         #visibility extern "C" fn #bytecode_fn_name(#params) -> ::ocaml_interop::RawOCaml {
+            // The path of the native function is not known, because it can be inside of an `impl`
+            extern "C" {
+                fn #native_fn_name(#(#raw_arg_idents: #native_param_types),*) #native_return_type;
+            }
+
             #raw_args_setup
-            let result = #native_fn_name(#(#native_call_args),*);
+            let result = unsafe { #native_fn_name(#(#native_call_args),*) };
             #return_conversion_logic
         }
+    })
+}
+
+fn requires_bytecode_stub(data: &ExportedFnData) -> bool {
+    let has_many_args = data.processed_args.len() > 5;
+    let has_primitive_arg = data
+        .processed_args
+        .iter()
+        .any(|arg| arg.type_detail.is_primitive());
+    let has_primitive_return = data.return_interop_detail.is_primitive();
+    has_many_args || has_primitive_arg || has_primitive_return
+}
+
+fn bytecode_stub_name(data: &ExportedFnData) -> Option<syn::Ident> {
+    data.bytecode_fn_name_opt.clone().or_else(|| {
+        requires_bytecode_stub(data).then(|| {
+            let native_fn_name = &data.native_fn_name;
+            format_ident!("__ocaml_interop_{}_byte", native_fn_name)
+        })
     })
 }
 
@@ -292,8 +333,8 @@ pub(crate) fn expand_function_from_data(data: &ExportedFnData) -> Result<TokenSt
     let mut all_generated_code = vec![native_fn_impl];
 
     // Step 8: Generate bytecode function if needed
-    if let Some(bytecode_fn_name) = &data.bytecode_fn_name_opt {
-        let bytecode_fn_impl = generate_bytecode_function(data, bytecode_fn_name)?;
+    if let Some(bytecode_fn_name) = bytecode_stub_name(data) {
+        let bytecode_fn_impl = generate_bytecode_function(data, &bytecode_fn_name)?;
         all_generated_code.push(bytecode_fn_impl);
     }
 

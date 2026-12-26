@@ -24,6 +24,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Default type mappings**: `DefaultOCamlMapping` trait for automatic type inference in derive macros.
 - The lifetimes of a type are not added to the one in its `#[ocaml(as_ = "...")]` attribute, and they can have any name.
   Then a type that borrows its data can be converted to the same OCaml type as the one that owns it.
+- Functions exported with `#[ocaml_interop::export]` that need a bytecode stub get one automatically. The `bytecode`
+  attribute is only necessary to choose its name.
 - **Flexible function parameters**: OCaml functions can now accept both `OCamlRef` arguments and convertible Rust values.
 - Tuples of 10 elements can be converted from OCaml. Before, they could only be converted to OCaml.
 - `DuneBuilder::with_lock_timeout` sets how long to wait while another Dune process uses the same build directory.
