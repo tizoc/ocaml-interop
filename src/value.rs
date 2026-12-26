@@ -1,14 +1,12 @@
-// Copyright (c) Viable Systems and TezEdge Contributors
 // SPDX-License-Identifier: MIT
 
 use crate::{
     boxroot::BoxRoot,
     error::OCamlFixnumConversionError,
-    memory::{alloc_box, OCamlCell},
+    memory::{alloc_box, OCamlCell, PinnedDynBox},
     mlvalues::*,
     FromOCaml, OCamlRef, OCamlRuntime,
 };
-use core::any::Any;
 use core::borrow::Borrow;
 use core::{marker::PhantomData, ops::Deref, slice, str};
 use ocaml_sys::{
@@ -34,7 +32,7 @@ impl<T> Copy for OCaml<'_, T> {}
 impl<T> Deref for OCaml<'_, T> {
     type Target = OCamlCell<T>;
 
-    fn deref(&self) -> OCamlRef<T> {
+    fn deref(&self) -> OCamlRef<'_, T> {
         self.as_ref()
     }
 }
@@ -142,13 +140,17 @@ impl<'a, T> OCaml<'a, T> {
     }
 }
 
-impl<'a, T: 'static> OCaml<'a, DynBox<T>> {
+impl<'a, T: Send + Sync + 'static> OCaml<'a, DynBox<T>> {
     /// Build an OCaml value wrapping a Rust value
     ///
     /// The returned value will be opaque to the OCaml side, though you
     /// can provide functions using it and expose them to OCaml.
     ///
     /// It will be dropped if it stops being referenced by the GC.
+    ///
+    /// The wrapped value must be [`Send`] and [`Sync`], because nothing prevents OCaml
+    /// from sharing it between domains, and it can be dropped by any of them. For values
+    /// that are modified, use a `Mutex` or a `RwLock` instead of a `RefCell`.
     ///
     /// **Experimental**
     pub fn box_value(cr: &'a mut OCamlRuntime, v: T) -> Self {
@@ -171,7 +173,7 @@ impl OCaml<'static, ()> {
 impl<A: 'static> Borrow<A> for OCaml<'_, DynBox<A>> {
     fn borrow(&self) -> &A {
         Pin::get_ref(Pin::as_ref(
-            unsafe { self.custom_ptr_val::<Pin<Box<dyn Any>>>().as_ref() }
+            unsafe { self.custom_ptr_val::<PinnedDynBox>().as_ref() }
                 .expect("Custom block contains null pointer"),
         ))
         .downcast_ref::<A>()
@@ -272,10 +274,10 @@ impl OCaml<'_, OCamlInt> {
         }
     }
 
-    // Creates an OCaml int from an `i64`.
-    //
-    // The conversion fails if the `i64` value doesn't fit in an OCaml fixnum and
-    // an error is returned instead.
+    /// Creates an OCaml int from an `i64`.
+    ///
+    /// The conversion fails if the `i64` value doesn't fit in an OCaml fixnum and
+    /// an error is returned instead.
     pub fn of_i64(n: i64) -> Result<OCaml<'static, OCamlInt>, OCamlFixnumConversionError> {
         if n > MAX_FIXNUM as i64 {
             Err(OCamlFixnumConversionError::InputTooBig(n))
@@ -485,6 +487,17 @@ impl_tuple!(
     6: tuple_7 -> G,
     7: tuple_8 -> H,
     8: tuple_9 -> I);
+impl_tuple!(
+    0: fst -> A,
+    1: snd -> B,
+    2: tuple_3 -> C,
+    3: tuple_4 -> D,
+    4: tuple_5 -> E,
+    5: tuple_6 -> F,
+    6: tuple_7 -> G,
+    7: tuple_8 -> H,
+    8: tuple_9 -> I,
+    9: tuple_10 -> J);
 
 impl<A: bigarray::BigarrayElt> OCaml<'_, bigarray::Array1<A>> {
     /// Returns the number of items in `self`
@@ -499,10 +512,21 @@ impl<A: bigarray::BigarrayElt> OCaml<'_, bigarray::Array1<A>> {
     }
 
     /// Get underlying data as Rust slice
+    ///
+    /// # Panics
+    ///
+    /// Panics if the data is not aligned, which is only possible for bigarrays that are not
+    /// allocated by OCaml, like the ones from `Unix.map_file` with an arbitrary position.
     pub fn as_slice(&self) -> &[A] {
+        if self.is_empty() {
+            // The pointer to the data can be null in this case
+            return &[];
+        }
         unsafe {
             let ba = self.custom_ptr_val::<ocaml_sys::bigarray::Bigarray>();
-            slice::from_raw_parts((*ba).data as *const A, self.len())
+            let data = (*ba).data as *const A;
+            assert!(data.is_aligned(), "the data of the bigarray is not aligned");
+            slice::from_raw_parts(data, self.len())
         }
     }
 }
@@ -540,47 +564,48 @@ impl<'a> OCaml<'a, OCamlException> {
 
 // Functions
 
-pub enum RefOrRooted<'a, 'b, T: 'static> {
-    Ref(&'a OCamlRef<'b, T>),
-    Root(BoxRoot<T>),
+/// An argument for an OCaml function that has a parameter of type `OCamlValue`.
+///
+/// It is implemented by all the types that can be converted with [`ToOCaml`](crate::ToOCaml),
+/// and by the references to them. This includes [`BoxRoot`] and [`OCamlRef`], which are used
+/// directly because their values are already rooted. The other values are converted and rooted.
+pub trait OCamlParam<RustValue, OCamlValue: 'static> {
+    /// Obtains a reference to the OCaml value, that can be used while the runtime allocates.
+    ///
+    /// If the value has to be rooted, `root` is where the new root is stored.
+    fn to_rooted<'r>(
+        &'r self,
+        cr: &mut OCamlRuntime,
+        root: &'r mut Option<BoxRoot<OCamlValue>>,
+    ) -> OCamlRef<'r, OCamlValue>;
 }
 
-impl<T: 'static> RefOrRooted<'_, '_, T> {
-    unsafe fn get_raw(&self) -> RawOCaml {
-        match self {
-            RefOrRooted::Ref(a) => a.get_raw(),
-            RefOrRooted::Root(a) => a.get_raw(),
+impl<RustValue, OCamlValue: 'static> OCamlParam<RustValue, OCamlValue> for RustValue
+where
+    RustValue: crate::ToOCaml<OCamlValue>,
+{
+    fn to_rooted<'r>(
+        &'r self,
+        cr: &mut OCamlRuntime,
+        root: &'r mut Option<BoxRoot<OCamlValue>>,
+    ) -> OCamlRef<'r, OCamlValue> {
+        match self.as_rooted() {
+            Some(ocaml_ref) => ocaml_ref,
+            None => root.insert(self.to_boxroot(cr)),
         }
     }
 }
 
-pub trait OCamlParam<'a, 'b, RustValue, OCamlValue> {
-    fn to_rooted(self, cr: &mut OCamlRuntime) -> RefOrRooted<'a, 'b, OCamlValue>;
-}
-
-impl<'a, 'b, OCamlValue> OCamlParam<'a, 'b, (), OCamlValue> for &'a OCamlRef<'b, OCamlValue> {
-    fn to_rooted(self, _: &mut OCamlRuntime) -> RefOrRooted<'a, 'b, OCamlValue> {
-        RefOrRooted::Ref(self)
-    }
-}
-
-impl<'a, 'b, RustValue, OCamlValue> OCamlParam<'a, 'b, RustValue, OCamlValue> for &RustValue
+impl<RustValue, OCamlValue: 'static> OCamlParam<RustValue, OCamlValue> for &RustValue
 where
     RustValue: crate::ToOCaml<OCamlValue>,
 {
-    fn to_rooted(self, cr: &mut OCamlRuntime) -> RefOrRooted<'a, 'b, OCamlValue> {
-        let boxroot = self.to_boxroot(cr);
-        RefOrRooted::Root(boxroot)
-    }
-}
-
-impl<'a, 'b, RustValue, OCamlValue> OCamlParam<'a, 'b, RustValue, OCamlValue> for RustValue
-where
-    RustValue: crate::ToOCaml<OCamlValue>,
-{
-    fn to_rooted(self, cr: &mut OCamlRuntime) -> RefOrRooted<'a, 'b, OCamlValue> {
-        let boxroot = self.to_boxroot(cr);
-        RefOrRooted::Root(boxroot)
+    fn to_rooted<'r>(
+        &'r self,
+        cr: &mut OCamlRuntime,
+        root: &'r mut Option<BoxRoot<OCamlValue>>,
+    ) -> OCamlRef<'r, OCamlValue> {
+        OCamlParam::<RustValue, OCamlValue>::to_rooted(*self, cr, root)
     }
 }
 
@@ -592,17 +617,20 @@ macro_rules! try_call_impl {
     ) => {
         $(
             #[allow(non_camel_case_types)]
-            impl<'c, $($ot),+, RetT> BoxRoot<fn($($ot,)+) -> RetT> {
+            impl<'c, $($ot: 'static),+, RetT> BoxRoot<fn($($ot,)+) -> RetT> {
                 /// Calls the OCaml closure, converting the arguments to OCaml if necessary
-                pub fn try_call<'a, 'b: 'a, $($argname),* $(,$rt)* >(
+                pub fn try_call<$($argname),* $(,$rt)* >(
                     &self,
                     cr: &'c mut OCamlRuntime,
                     $($argname: $argname),+
                 ) -> Result<OCaml<'c, RetT>, OCaml<'c, OCamlException>>
                 where
-                    $($argname: OCamlParam<'a, 'b, $rt, $ot>),+
+                    $($argname: OCamlParam<$rt, $ot>),+
                 {
-                    $(let $argname = $argname.to_rooted(cr);)*
+                    $(
+                        let mut root = None;
+                        let $argname = $argname.to_rooted(cr, &mut root);
+                    )*
 
                     let result = unsafe { $method(self.get_raw(), $($argname.get_raw()),+) };
                     match unsafe { OCaml::of_exception_result(cr, result) } {
@@ -615,17 +643,20 @@ macro_rules! try_call_impl {
         $(
             #[allow(clippy::too_many_arguments)]
             #[allow(non_camel_case_types)]
-            impl<'c, $($ot2,)* RetT> BoxRoot<fn($($ot2,)*) -> RetT> {
+            impl<'c, $($ot2: 'static,)* RetT> BoxRoot<fn($($ot2,)*) -> RetT> {
                 /// Calls the OCaml closure, converting the arguments to OCaml if necessary
-                pub fn try_call<'a, 'b: 'a, $($argname2),* $(,$rt2)* >(
+                pub fn try_call<$($argname2),* $(,$rt2)* >(
                     &self,
                     cr: &'c mut OCamlRuntime,
                     $($argname2: $argname2),*
                 ) -> Result<OCaml<'c, RetT>, OCaml<'c, OCamlException>>
                 where
-                    $($argname2: OCamlParam<'a, 'b, $rt2, $ot2>),*
+                    $($argname2: OCamlParam<$rt2, $ot2>),*
                 {
-                    $(let $argname2 = $argname2.to_rooted(cr);)*
+                    $(
+                        let mut root = None;
+                        let $argname2 = $argname2.to_rooted(cr, &mut root);
+                    )*
 
                     let mut args = unsafe {
                         [$($argname2.get_raw()),*]

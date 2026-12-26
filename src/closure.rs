@@ -1,4 +1,3 @@
-// Copyright (c) Viable Systems and TezEdge Contributors
 // SPDX-License-Identifier: MIT
 
 use crate::mlvalues::tag;
@@ -8,10 +7,14 @@ use crate::{OCamlRef, OCamlRuntime};
 use ocaml_sys::{
     caml_callback2_exn, caml_callback3_exn, caml_callbackN_exn, caml_callback_exn, caml_named_value,
 };
+use std::sync::OnceLock;
 
 #[derive(Copy, Clone)]
 pub struct OCamlClosure(*const RawOCaml);
 
+// The location of a named value is a global root that never moves, and it is only read with
+// the domain lock held.
+unsafe impl Send for OCamlClosure {}
 unsafe impl Sync for OCamlClosure {}
 
 impl OCamlClosure {
@@ -28,6 +31,20 @@ impl OCamlClosure {
         } else {
             Some(OCamlClosure(named))
         }
+    }
+
+    /// Looks up a closure by name the first time, and keeps the result in `cache`.
+    ///
+    /// Failures are not kept, because the closure can still be registered later.
+    ///
+    /// # Panics
+    ///
+    /// Panics if there is no closure registered with that name.
+    pub fn named_cached(cache: &OnceLock<OCamlClosure>, name: &str) -> OCamlClosure {
+        *cache.get_or_init(|| {
+            Self::named(name)
+                .unwrap_or_else(|| panic!("OCaml closure with name '{name}' not registered"))
+        })
     }
 
     pub fn call<'a, T, R>(&self, cr: &'a mut OCamlRuntime, arg: OCamlRef<T>) -> OCaml<'a, R> {

@@ -1,16 +1,30 @@
-// Copyright (c) Viable Systems and TezEdge Contributors
 // SPDX-License-Identifier: MIT
 
 extern crate ocaml_interop;
 
 #[cfg(test)]
-use ocaml_interop::cons;
-use ocaml_interop::{OCaml, OCamlBytes, OCamlRuntime, ToOCaml};
+use ocaml_interop::{bigarray, cons};
+use ocaml_interop::{BoxRoot, OCaml, OCamlBytes, OCamlInt, OCamlRuntime, ToOCaml};
 #[cfg(test)]
 use std::borrow::Borrow;
+use std::sync::atomic::{AtomicI64, Ordering};
+
+/// What OCaml passed to `rust_at_exit`, or 0 if it was not called yet.
+pub static AT_EXIT_VALUE: AtomicI64 = AtomicI64::new(0);
+
+/// Called by OCaml while the runtime shuts down.
+#[ocaml_interop::export]
+pub fn rust_at_exit(cr: &mut OCamlRuntime, num: BoxRoot<OCamlInt>) {
+    let num: i64 = num.to_rust(cr);
+    // Both the runtime and the domain lock are still usable
+    let result = cr.releasing_runtime(|| OCamlRuntime::with_domain_lock(|cr| twice(cr, num)));
+    AT_EXIT_VALUE.store(result, Ordering::SeqCst);
+}
 
 #[cfg(test)]
-use ocaml_interop::{bigarray, BoxRoot};
+mod layout_tests;
+#[cfg(test)]
+mod runtime_tests;
 
 mod ocaml {
     use ocaml_interop::*;

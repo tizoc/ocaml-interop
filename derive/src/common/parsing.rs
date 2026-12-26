@@ -1,4 +1,3 @@
-// Copyright (c) Viable Systems and TezEdge Contributors
 // SPDX-License-Identifier: MIT
 
 use proc_macro2::{Span, TokenStream};
@@ -70,7 +69,8 @@ pub struct TypeRep {
     pub generics: Generics,
     pub attrs: OCamlAttributes,
     pub data: TypeRepData,
-    pub ocaml_target_type_ident_ts: TokenStream,
+    /// The OCaml type, with its parameters if it has any
+    pub ocaml_target_type_ts: TokenStream,
 }
 
 // --- Parse Stage ---
@@ -170,22 +170,41 @@ fn parse_enum_data(data_enum: &syn::DataEnum, type_attrs: &OCamlAttributes) -> R
     })
 }
 
+/// Tells if the parameters of a type are already written
+fn has_generic_arguments(ty: &Type) -> bool {
+    match ty {
+        Type::Path(type_path) => type_path
+            .path
+            .segments
+            .last()
+            .is_some_and(|segment| !segment.arguments.is_empty()),
+        _ => true, // Only paths can have parameters
+    }
+}
+
 pub fn parse_input(derive_input: DeriveInput) -> Result<TypeRep> {
     let type_ident = derive_input.ident.clone();
     let type_attrs = OCamlAttributes::from_attrs(&derive_input.attrs)?;
 
-    let ocaml_target_type_ident_ts = match &type_attrs.as_ {
-        Some(as_val_str) => as_val_str.parse::<TokenStream>().map_err(|e| {
-            OCamlInteropError::attribute_error_spanned(
-                Some("as_"),
-                format!("Failed to parse type string '{as_val_str}' from attribute #[ocaml(as_ = \"...\")]: {e}"),
-                &derive_input,
-            )
-        })?,
-        None => {
-            // Default to the same name as the Rust type
-            quote! { #type_ident }
+    let ty_generics = derive_input.generics.split_for_impl().1;
+    let ocaml_target_type_ts = match &type_attrs.as_ {
+        Some(as_val_str) => {
+            let target_type = syn::parse_str::<Type>(as_val_str).map_err(|e| {
+                OCamlInteropError::attribute_error_spanned(
+                    Some("as_"),
+                    format!("Failed to parse type string '{as_val_str}' from attribute #[ocaml(as_ = \"...\")]: {e}"),
+                    &derive_input,
+                )
+            })?;
+            if has_generic_arguments(&target_type) {
+                quote! { #target_type }
+            } else {
+                // The parameters are assumed to be those of the Rust type
+                quote! { #target_type #ty_generics }
+            }
         }
+        // Default to the same name as the Rust type
+        None => quote! { #type_ident #ty_generics },
     };
 
     let type_rep_data = match &derive_input.data {
@@ -204,7 +223,7 @@ pub fn parse_input(derive_input: DeriveInput) -> Result<TypeRep> {
         generics: derive_input.generics,
         attrs: type_attrs,
         data: type_rep_data,
-        ocaml_target_type_ident_ts,
+        ocaml_target_type_ts,
     })
 }
 
@@ -253,14 +272,17 @@ pub fn extract_inner_type_from_path(
 
     match &last_segment.arguments {
         PathArguments::AngleBracketed(params) => {
-            if let Some(syn::GenericArgument::Type(inner_ty)) = params.args.first() {
-                Ok(Box::new(inner_ty.clone()))
-            } else {
-                Err(syn::Error::new_spanned(
+            // There can be a lifetime before it
+            let inner_type = params.args.iter().find_map(|arg| match arg {
+                syn::GenericArgument::Type(inner_ty) => Some(Box::new(inner_ty.clone())),
+                _ => None,
+            });
+            inner_type.ok_or_else(|| {
+                syn::Error::new_spanned(
                     &last_segment.arguments,
                     format!("{expected_wrapper_ident}<T> type argument T is missing or not a type"),
-                ))
-            }
+                )
+            })
         }
         _ => Err(syn::Error::new_spanned(
             &last_segment.arguments,

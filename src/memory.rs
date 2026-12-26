@@ -1,4 +1,3 @@
-// Copyright (c) Viable Systems and TezEdge Contributors
 // SPDX-License-Identifier: MIT
 
 use crate::{
@@ -11,6 +10,8 @@ use crate::{
     value::OCaml,
 };
 use core::{any::Any, cell::UnsafeCell, marker::PhantomData, mem, pin::Pin, ptr};
+// `caml_alloc` (and `caml_alloc_tuple`, which uses it) sets all the fields to unit, so the
+// garbage collector can scan the block before the fields have their values.
 pub use ocaml_sys::{caml_alloc, store_field};
 use ocaml_sys::{
     caml_alloc_string, caml_alloc_tuple, caml_copy_double, caml_copy_int32, caml_copy_int64,
@@ -73,15 +74,15 @@ pub fn alloc_string<'a>(cr: &'a mut OCamlRuntime, s: &str) -> OCaml<'a, String> 
     }
 }
 
-pub fn alloc_int32(cr: &mut OCamlRuntime, i: i32) -> OCaml<OCamlInt32> {
+pub fn alloc_int32(cr: &mut OCamlRuntime, i: i32) -> OCaml<'_, OCamlInt32> {
     unsafe { OCaml::new(cr, caml_copy_int32(i)) }
 }
 
-pub fn alloc_int64(cr: &mut OCamlRuntime, i: i64) -> OCaml<OCamlInt64> {
+pub fn alloc_int64(cr: &mut OCamlRuntime, i: i64) -> OCaml<'_, OCamlInt64> {
     unsafe { OCaml::new(cr, caml_copy_int64(i)) }
 }
 
-pub fn alloc_double(cr: &mut OCamlRuntime, d: f64) -> OCaml<OCamlFloat> {
+pub fn alloc_double(cr: &mut OCamlRuntime, d: f64) -> OCaml<'_, OCamlFloat> {
     unsafe { OCaml::new(cr, caml_copy_double(d)) }
 }
 
@@ -120,7 +121,7 @@ pub fn alloc_error<'a, A, Err>(
 }
 
 #[doc(hidden)]
-pub unsafe fn alloc_tuple<T>(cr: &mut OCamlRuntime, size: usize) -> OCaml<T> {
+pub unsafe fn alloc_tuple<T>(cr: &mut OCamlRuntime, size: usize) -> OCaml<'_, T> {
     let ocaml_tuple = caml_alloc_tuple(size);
     OCaml::new(cr, ocaml_tuple)
 }
@@ -164,7 +165,7 @@ const BOX_OPS_DYN_DROP: custom_operations = custom_operations {
 
 extern "C" fn drop_box_dyn(oval: RawOCaml) {
     unsafe {
-        let box_ptr = ocaml_sys::field(oval, 1) as *mut Pin<Box<dyn Any>>;
+        let box_ptr = ocaml_sys::field(oval, 1) as *mut PinnedDynBox;
         ptr::drop_in_place(box_ptr);
     }
 }
@@ -190,14 +191,20 @@ extern "C" fn drop_box_dyn(oval: RawOCaml) {
 // Also: caml_register_custom_operations is only useful for Marshall serialization,
 // skip it
 
+/// What the custom block of a [`DynBox`] contains: a fatter Box, that points to data then to
+/// vtable.
+///
+/// Any thread of any domain can end up with a reference to the block, or be the one that
+/// finalizes it.
+pub(crate) type PinnedDynBox = Pin<Box<dyn Any + Send + Sync>>;
+
 /// Allocate a `DynBox` for a value of type `A`.
-pub fn alloc_box<A: 'static>(cr: &mut OCamlRuntime, data: A) -> OCaml<DynBox<A>> {
+pub fn alloc_box<A: Send + Sync + 'static>(cr: &mut OCamlRuntime, data: A) -> OCaml<'_, DynBox<A>> {
     let oval;
-    // A fatter Box, points to data then to vtable
-    type B = Pin<Box<dyn Any>>;
     unsafe {
-        oval = ocaml_sys::caml_alloc_custom(&BOX_OPS_DYN_DROP, mem::size_of::<B>(), 0, 1);
-        let box_ptr = ocaml_sys::field(oval, 1) as *mut B;
+        oval =
+            ocaml_sys::caml_alloc_custom(&BOX_OPS_DYN_DROP, mem::size_of::<PinnedDynBox>(), 0, 1);
+        let box_ptr = ocaml_sys::field(oval, 1) as *mut PinnedDynBox;
         std::ptr::write(box_ptr, Box::pin(data));
     }
     unsafe { OCaml::new(cr, oval) }

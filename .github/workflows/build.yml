@@ -14,10 +14,10 @@ jobs:
         os: [macos-latest, ubuntu-latest]
         ocaml-version: ["5.3.0"]
     steps:
-      - uses: actions/checkout@v3
+      - uses: actions/checkout@v4
       - name: OCaml/Opam cache
         id: ocaml-interop-opam-cache
-        uses: actions/cache@v3
+        uses: actions/cache@v4
         with:
           path: "~/.opam"
           key: ${{ matrix.os }}-${{ matrix.ocaml-version }}
@@ -33,41 +33,17 @@ jobs:
         uses: dtolnay/rust-toolchain@v1
         with:
           toolchain: stable
-      - name: Setttings for cargo in OSX
+      - name: Settings for cargo in OSX
         if: runner.os == 'macOS'
         run: |
-            echo '[build]' >> ~/.cargo/config
-            echo 'rustflags = ["-C", "link-args=-Wl,-undefined,dynamic_lookup"]' >> ~/.cargo/config
-      - name: build
-        uses: actions-rs/cargo@v1
-        with:
-          command: build
-      - name: test
-        uses: actions-rs/cargo@v1
-        with:
-          command: test
-      - name: Test derive crate
-        uses: actions-rs/cargo@v1
-        with:
-          command: test
-          args: -p ocaml-interop-derive
+            echo '[build]' >> ~/.cargo/config.toml
+            echo 'rustflags = ["-C", "link-args=-Wl,-undefined,dynamic_lookup"]' >> ~/.cargo/config.toml
       - run: opam install dune alcotest base
-      - name: Rust caller test
-        uses: actions-rs/cargo@v1
-        with:
-          command: test
-          args: -p rust-caller
+      - name: Build
+        run: cargo build
+      - name: Test crates
+        run: make test
       - name: Build OCaml caller
         run: cd testing/ocaml-caller; opam exec -- dune build -j 1
-      - name: OCaml caller test
-        run: cd testing/ocaml-caller; opam exec -- dune test -f
-      - name: Test Tuples Example
-        run: cd docs/examples/tuples; opam exec -- dune test -f
-      - name: Test Records Example
-        run: cd docs/examples/records; opam exec -- dune test -f
-      - name: Test Variants Example
-        run: cd docs/examples/variants; opam exec -- dune test -f
-      - name: Test Polymorphic Variants Example
-        run: cd docs/examples/polymorphic_variants; opam exec -- dune test -f
-      - name: Test Noalloc Primitives Example
-        run: cd docs/examples/noalloc_primitives; opam exec -- dune test -f
+      - name: Test examples
+        run: make test-examples

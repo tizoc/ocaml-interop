@@ -1,4 +1,3 @@
-// Copyright (c) Viable Systems and TezEdge Contributors
 // SPDX-License-Identifier: MIT
 
 #![doc(html_root_url = "https://docs.rs/ocaml-interop/0.12.0")]
@@ -120,6 +119,7 @@ mod error;
 mod macros;
 mod memory;
 mod mlvalues;
+mod record;
 mod runtime;
 #[doc = include_str!("../docs/README.md")]
 pub mod user_guides;
@@ -128,7 +128,7 @@ mod value;
 pub use crate::boxroot::BoxRoot;
 
 pub use crate::closure::{OCamlFn1, OCamlFn2, OCamlFn3, OCamlFn4, OCamlFn5};
-pub use crate::conv::{DefaultOCamlMapping, DefaultRustMapping, FromOCaml, ToOCaml};
+pub use crate::conv::{DefaultOCamlMapping, FromOCaml, ToOCaml};
 pub use crate::describe::OCamlDescriber;
 pub use crate::memory::alloc_cons as cons;
 pub use crate::memory::OCamlRef;
@@ -138,7 +138,7 @@ pub use crate::mlvalues::{
     OCamlInt32, OCamlInt64, OCamlList, OCamlUniformArray, RawOCaml,
 };
 pub use crate::runtime::{OCamlRuntime, OCamlRuntimeStartupGuard};
-pub use crate::value::{OCaml, OCamlParam, RefOrRooted};
+pub use crate::value::{OCaml, OCamlParam};
 
 /// Exports a Rust function to OCaml.
 ///
@@ -253,11 +253,14 @@ pub mod internal {
     pub use crate::memory::{alloc_tuple, caml_alloc, store_field};
     pub use crate::mlvalues::tag;
     pub use crate::mlvalues::UNIT;
-    pub use crate::runtime::internal::{recover_runtime_handle, recover_runtime_handle_mut};
+    pub use crate::record::{
+        alloc_record, boxed_float_record_field, float_record_field, store_record_field, FieldType,
+        NonFloatFieldType,
+    };
+    pub use crate::runtime::internal::local_runtime_handle;
     pub use ocaml_boxroot_sys::boxroot_teardown;
     pub use ocaml_sys::caml_hash_variant;
-    use std::ffi::CString;
-    use std::sync::OnceLock;
+    use std::borrow::Cow;
 
     // To bypass ocaml_sys::int_val unsafe declaration
     pub fn int_val(val: super::RawOCaml) -> isize {
@@ -289,17 +292,9 @@ pub mod internal {
         unsafe { ocaml_sys::caml_copy_double(val) }
     }
 
-    pub fn make_ocaml_bool(val: bool) -> super::RawOCaml {
-        unsafe { ocaml_sys::val_int(val as isize) }
-    }
-
     pub fn make_ocaml_int(val: isize) -> super::RawOCaml {
         unsafe { ocaml_sys::val_int(val) }
     }
-
-    // Static storage for the OCaml exception constructor for Rust panics.
-    // This will hold the OCaml value for an exception like `exception RustPanic of string`.
-    static RUST_PANIC_EXCEPTION_CONSTRUCTOR: OnceLock<Option<super::RawOCaml>> = OnceLock::new();
 
     /// Retrieves the OCaml exception constructor for `RustPanic`.
     ///
@@ -312,76 +307,56 @@ pub mod internal {
     /// ```
     /// Returns `None` if the exception is not found (i.e., not registered by the OCaml code).
     ///
+    /// The constructor is an OCaml value that can be moved by the GC, so it must not be stored.
+    ///
     /// # Safety
     /// This function is unsafe because `ocaml_sys::caml_named_value` interacts with the OCaml
     /// runtime and must be called when the OCaml runtime lock is held and the runtime is initialized.
     unsafe fn get_rust_panic_exception_constructor() -> Option<super::RawOCaml> {
-        if let Some(constructor_val_opt) = RUST_PANIC_EXCEPTION_CONSTRUCTOR.get() {
-            return *constructor_val_opt;
-        }
-
-        let exn_name_cstr = CString::new("rust_panic_exn").unwrap();
-        let constructor_ptr = ocaml_sys::caml_named_value(exn_name_cstr.as_ptr());
+        let constructor_ptr = ocaml_sys::caml_named_value(c"rust_panic_exn".as_ptr());
 
         if constructor_ptr.is_null() {
-            RUST_PANIC_EXCEPTION_CONSTRUCTOR.set(None).ok();
-
             None
         } else {
-            let constructor_val = *constructor_ptr;
-
-            RUST_PANIC_EXCEPTION_CONSTRUCTOR
-                .set(Some(constructor_val))
-                .ok();
-
-            Some(constructor_val)
+            Some(*constructor_ptr)
         }
     }
 
+    /// Raises an OCaml exception for a Rust panic caught by the `#[export]` macro.
+    ///
+    /// It is the custom exception registered on the OCaml side (e.g., `RustPanic of string`), or
+    /// `Failure` if there isn't any. The argument is the message of the panic.
+    ///
     /// # Safety
-    /// This function is intended to be called from the `#[export]` macro when a Rust panic is caught.
-    /// It attempts to raise a custom OCaml exception (e.g., `RustPanic of string`) with the provided message.
-    /// If the custom exception is not registered on the OCaml side, it falls back to `caml_failwith`.
-    /// This function will likely not return to the Rust caller in the traditional sense,
-    /// as it transfers control to the OCaml runtime's exception handling mechanism.
+    ///
     /// The OCaml runtime must be initialized, and the current thread must hold the domain lock.
-    pub unsafe fn raise_rust_panic_exception(msg: &str) {
-        let c_msg = CString::new(msg).unwrap_or_else(|_| {
-            CString::new("Rust panic: Invalid message content (e.g., null bytes)").unwrap()
-        });
-
-        match get_rust_panic_exception_constructor() {
-            Some(rust_panic_exn_constructor) => {
-                // Raise the custom OCaml exception `RustPanic "message"`.
-                ocaml_sys::caml_raise_with_string(
-                    rust_panic_exn_constructor,
-                    c_msg.as_ptr() as *const ocaml_sys::Char,
-                );
-            }
-            None => {
-                // Fallback to caml_failwith if the custom exception is not found.
-                ocaml_sys::caml_failwith(c_msg.as_ptr() as *const ocaml_sys::Char);
-            }
-        }
-
-        // caml_raise_with_string or caml_failwith should not return. If they do, it's an issue.
-        std::process::abort(); // As a last resort if OCaml exception raising returns.
-    }
-
+    ///
+    /// This function doesn't return: it jumps to the OCaml exception handler without running the
+    /// destructors of what is in the stack. No Rust frame that owns something can be in between.
     pub unsafe fn process_panic_payload_and_raise_ocaml_exception(
         panic_payload: Box<dyn ::std::any::Any + Send>,
     ) {
-        let msg = if let Some(s) = panic_payload.downcast_ref::<&str>() {
-            *s
-        } else if let Some(s) = panic_payload.downcast_ref::<String>() {
-            s.as_str()
-        } else {
-            "Rust panic occurred, but unable to extract panic message."
+        let msg: Cow<'static, str> = match panic_payload.downcast::<String>() {
+            Ok(msg) => Cow::Owned(*msg),
+            Err(panic_payload) => match panic_payload.downcast_ref::<&'static str>() {
+                Some(msg) => Cow::Borrowed(*msg),
+                None => Cow::Borrowed("Rust panic occurred, but unable to extract panic message."),
+            },
         };
-        raise_rust_panic_exception(msg);
-        unreachable!(
-            "raise_rust_panic_exception should have already transferred control or aborted."
+        let ocaml_msg = ocaml_sys::caml_alloc_initialized_string(
+            msg.len(),
+            msg.as_ptr() as *const ocaml_sys::Char,
         );
+        // Would be leaked otherwise, see above
+        drop(msg);
+
+        match get_rust_panic_exception_constructor() {
+            Some(constructor) => ocaml_sys::caml_raise_with_arg(constructor, ocaml_msg),
+            None => ocaml_sys::caml_failwith_value(ocaml_msg),
+        }
+
+        // Neither of those functions return
+        std::process::abort();
     }
 }
 

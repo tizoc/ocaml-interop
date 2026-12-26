@@ -1,4 +1,3 @@
-// Copyright (c) Viable Systems and TezEdge Contributors
 // SPDX-License-Identifier: MIT
 
 use ocaml_interop_inspect::{inspect_raw_value, ValueRepr};
@@ -8,7 +7,7 @@ fn test_immediate_values() {
     // Test various immediate values
 
     // Integer values
-    let int_zero = unsafe { inspect_raw_value((0_isize << 1) | 1) };
+    let int_zero = unsafe { inspect_raw_value(1) };
     match int_zero.repr() {
         ValueRepr::Immediate {
             value,

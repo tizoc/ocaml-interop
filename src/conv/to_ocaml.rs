@@ -1,7 +1,6 @@
-// Copyright (c) Viable Systems and TezEdge Contributors
 // SPDX-License-Identifier: MIT
 
-use core::{borrow::Borrow, str};
+use core::borrow::Borrow;
 
 use ocaml_sys::{caml_alloc_float_array, caml_sys_store_double_field};
 
@@ -13,8 +12,7 @@ use crate::{
     },
     mlvalues::{
         bigarray::{Array1, BigarrayElt},
-        OCamlBytes, OCamlFloat, OCamlInt, OCamlInt32, OCamlInt64, OCamlList, RawOCaml, FALSE, NONE,
-        TRUE,
+        OCamlBytes, OCamlFloat, OCamlInt, OCamlInt32, OCamlInt64, OCamlList, FALSE, NONE, TRUE,
     },
     runtime::OCamlRuntime,
     value::OCaml,
@@ -46,17 +44,33 @@ pub unsafe trait ToOCaml<T> {
 
     /// Convert to OCaml value.
     fn to_ocaml<'a>(&self, cr: &'a mut OCamlRuntime) -> OCaml<'a, T>;
+
+    /// The OCaml value, if this is a reference to one that is already rooted.
+    ///
+    /// It makes it possible to pass the value to OCaml functions without rooting it again.
+    #[doc(hidden)]
+    fn as_rooted(&self) -> Option<OCamlRef<'_, T>> {
+        None
+    }
 }
 
 unsafe impl<T> ToOCaml<T> for OCamlRef<'_, T> {
     fn to_ocaml<'a>(&self, cr: &'a mut OCamlRuntime) -> OCaml<'a, T> {
         unsafe { OCaml::new(cr, self.get_raw()) }
     }
+
+    fn as_rooted(&self) -> Option<OCamlRef<'_, T>> {
+        Some(self)
+    }
 }
 
 unsafe impl<T> ToOCaml<T> for BoxRoot<T> {
     fn to_ocaml<'a>(&self, cr: &'a mut OCamlRuntime) -> OCaml<'a, T> {
         self.get(cr)
+    }
+
+    fn as_rooted(&self) -> Option<OCamlRef<'_, T>> {
+        Some(self)
     }
 }
 
@@ -72,9 +86,15 @@ unsafe impl ToOCaml<()> for () {
     }
 }
 
+/// OCaml integers have one bit less, so there are values that they can't represent.
+/// Use [`OCaml::of_i64`] to get an error for them instead of a panic.
+///
+/// # Panics
+///
+/// The conversion panics if the value doesn't fit in an OCaml integer.
 unsafe impl ToOCaml<OCamlInt> for i64 {
-    fn to_ocaml<'a>(&self, cr: &'a mut OCamlRuntime) -> OCaml<'a, OCamlInt> {
-        unsafe { OCaml::new(cr, ((self << 1) | 1i64) as RawOCaml) }
+    fn to_ocaml<'a>(&self, _cr: &'a mut OCamlRuntime) -> OCaml<'a, OCamlInt> {
+        OCaml::of_i64(*self).unwrap_or_else(|error| panic!("{error}"))
     }
 }
 
@@ -133,7 +153,9 @@ unsafe impl ToOCaml<OCamlBytes> for &[u8] {
 
 unsafe impl ToOCaml<String> for &[u8] {
     fn to_ocaml<'a>(&self, cr: &'a mut OCamlRuntime) -> OCaml<'a, String> {
-        alloc_string(cr, unsafe { str::from_utf8_unchecked(self) })
+        // OCaml strings and bytes have the same representation, and both can have any contents
+        let string = unsafe { alloc_bytes(cr, self).raw() };
+        unsafe { OCaml::new(cr, string) }
     }
 }
 
@@ -362,9 +384,6 @@ unsafe impl<A: BigarrayElt> ToOCaml<Array1<A>> for &[A] {
 // and implementing would force a copy.
 impl<A: BigarrayElt> Borrow<[A]> for OCaml<'_, Array1<A>> {
     fn borrow(&self) -> &[A] {
-        unsafe {
-            let ba = self.custom_ptr_val::<ocaml_sys::bigarray::Bigarray>();
-            core::slice::from_raw_parts((*ba).data as *const A, self.len())
-        }
+        self.as_slice()
     }
 }

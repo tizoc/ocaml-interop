@@ -1,4 +1,3 @@
-// Copyright (c) Viable Systems and TezEdge Contributors
 // SPDX-License-Identifier: MIT
 
 use quote::quote;
@@ -183,11 +182,11 @@ fn validate_function_properties(data: &ExportedFnData) -> Result<(), Error> {
 fn validate_function_abi(data: &ExportedFnData) -> Result<(), Error> {
     if let Some(abi) = &data.abi {
         if let Some(name) = &abi.name {
-            let abi_name = name.value();
-            if abi_name != "C" && abi_name != "C-unwind" {
+            // Not `C-unwind`: OCaml doesn't support unwinding through its frames
+            if name.value() != "C" {
                 return Err(Error::new_spanned(
                     abi,
-                    "Exported functions must use `extern \"C\"` or `extern \"C-unwind\"` ABI. Other ABIs are not supported.",
+                    "Exported functions must use the `extern \"C\"` ABI. Other ABIs are not supported.",
                 ));
             }
         }

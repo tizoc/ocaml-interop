@@ -1,4 +1,3 @@
-// Copyright (c) Viable Systems and TezEdge Contributors
 // SPDX-License-Identifier: MIT
 
 #[cfg(doc)]
@@ -57,8 +56,8 @@ pub struct DynBox<A> {
 ///
 /// # Note
 ///
-/// Unlike with [`OCaml`]`<String>`, there is no validation being performed when converting this
-/// value into `String`.
+/// As with [`OCaml`]`<String>`, any sequence that is not valid UTF-8 is replaced when converting
+/// this value into a `String`. Convert it into a `Vec<u8>` to get the exact contents.
 pub struct OCamlBytes {}
 
 /// [`OCaml`]`<OCamlInt>` is an OCaml integer (tagged and unboxed) value.

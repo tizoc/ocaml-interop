@@ -1,4 +1,3 @@
-// Copyright (c) Viable Systems and TezEdge Contributors
 // SPDX-License-Identifier: MIT
 
 use crate::common::{OCamlInteropError, Result};
@@ -66,7 +65,7 @@ impl OCamlAttributes {
     pub fn from_attrs(attrs: &[Attribute]) -> Result<Self> {
         let mut ocaml_attrs = OCamlAttributes::default();
 
-        // Find and process the #[ocaml(...)] attribute
+        // Find and process all the #[ocaml(...)] attributes
         for attr in attrs {
             if !attr.path().is_ident("ocaml") {
                 continue;
@@ -115,12 +114,8 @@ impl OCamlAttributes {
                     }
                 }
             }
-
-            // Only process the first #[ocaml(...)] attribute found
-            return Ok(ocaml_attrs);
         }
 
-        // No #[ocaml(...)] attribute found, return default
         Ok(ocaml_attrs)
     }
 

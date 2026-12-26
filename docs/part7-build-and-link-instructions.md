@@ -80,6 +80,7 @@ Key aspects:
  (name my_rust_lib_crate) ; The name OCaml executables will refer to.
                           ; Matches the Rust crate name for consistency.
  (foreign_archives my_rust_lib_crate) ; Base name of the static library (lib<name>.a)
+ (libraries threads) ; `ocaml-interop` uses it to register threads that are started by Rust
  ; (c_library_flags -lc -lm) ; Include if your Rust code links against standard C/math libraries
                              ; or other system libraries.
 )
@@ -167,13 +168,13 @@ This file defines how to build the OCaml object files.
 ; ocaml_math_lib/dune
 
 (executables
- (names math_ops_lib) ; Base name for the target
+ (names math_ops)     ; Base name for the target
  (modules math_ops)   ; OCaml modules to compile (math_ops.ml)
  (modes object)       ; Compile to object files, not a linked executable
  (libraries threads)  ; `threads` library is required
 )
 ```
-This Dune configuration will compile `math_ops.ml` into object files (like `math_ops.cmx`, `math_ops.o`). The `(modes object)` stanza is key here. The output object files will typically be in `ocaml_math_lib/_build/default/` (or a similar path depending on the profile and if `ocaml_math_lib` is the root of the dune project).
+This Dune configuration will compile `math_ops.ml` into object files (like `math_ops.cmx`, `math_ops.o`). The `(modes object)` stanza is key here. The output object files will typically be in `ocaml_math_lib/_build/default/` (or in the `_build` directory of the outermost Dune project, if `ocaml_math_lib` is inside of another one).
 
 To make OCaml functions callable from Rust, you would typically register them in your OCaml code, for example, in `math_ops.ml`:
 ```ocaml
@@ -221,7 +222,7 @@ fn main() {
         // .with_profile("release") // For release builds
         // .with_dune_invocation(DuneInvocation::System) // If opam exec is not desired
 
-    // The target for Dune to build. For `(executables (names math_ops_exe) (modes object))`,
+    // The target for Dune to build. For `(executables (names math_ops) (modes object))`,
     // a common target that ensures all necessary .o files are built is `<name>.exe.o` or just `<name>.exe`.
     // DuneBuilder will then collect the .o files from the output directory.
     let dune_target = "math_ops.exe.o";
@@ -235,7 +236,7 @@ fn main() {
     if o_files.is_empty() {
         eprintln!("Warning: DuneBuilder found no .o files for target {}.", dune_target);
         eprintln!("Check that the dune target produces .o files in the expected directory:");
-        eprintln!("  <ocaml_lib_source_dir>/_build/<profile>/");
+        eprintln!("  <ocaml_lib_source_dir>/_build/default/");
         // Potentially panic here if .o files are essential and not found.
     }
 
@@ -270,8 +271,8 @@ fn main() {
 With the above setup:
 1.  `cargo build` will:
     a.  Execute `my_rust_app/build.rs`.
-    b.  `DuneBuilder` will invoke `dune build` in `ocaml_math_lib/` to compile `math_ops_lib.exe.o`.
-    c.  The `build.rs` script will output `cargo:rustc-link-search` and `cargo:rustc-link-lib` to link `math_ops_lib.a`.
+    b.  `DuneBuilder` will invoke `dune build` in `ocaml_math_lib/` to compile `math_ops.exe.o`.
+    c.  The `build.rs` script will output `cargo:rustc-link-search` and `cargo:rustc-link-lib` to link `libocaml_math_compiled_archive.a`.
     d.  `ocaml-sys` will ensure the OCaml runtime and stdlib are linked.
     e.  Cargo will compile the Rust code and link everything together.
 2.  Run the executable: `target/debug/my_rust_app`.

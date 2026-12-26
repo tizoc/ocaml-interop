@@ -1,8 +1,31 @@
 (executables
  (names ocaml_rust_caller)
+ (modules ocaml_rust_caller)
  (libraries alcotest base callable_rust threads.posix))
+
+; Runs both as native code and as bytecode
+
+(executables
+ (names bytecode_stubs)
+ (modules bytecode_stubs)
+ (modes byte exe)
+ (libraries alcotest callable_rust threads.posix))
 
 (rule
  (alias runtest)
  (action
   (run ./ocaml_rust_caller.exe)))
+
+(rule
+ (alias runtest)
+ (action
+  (run ./bytecode_stubs.exe)))
+
+(rule
+ (alias runtest)
+ (deps rust/dllcallable_rust.so)
+ (action
+  (setenv
+   CAML_LD_LIBRARY_PATH
+   "rust:%{env:CAML_LD_LIBRARY_PATH=}"
+   (run ./bytecode_stubs.bc))))

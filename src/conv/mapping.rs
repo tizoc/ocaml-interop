@@ -1,4 +1,3 @@
-// Copyright (c) Viable Systems and TezEdge Contributors
 // SPDX-License-Identifier: MIT
 
 //! Defines the `DefaultOCamlMapping` trait and implementations for default
@@ -18,10 +17,11 @@ pub trait DefaultOCamlMapping {
 
 /// A trait to specify the default Rust type for a given OCaml type.
 ///
-/// Derive macros like `FromOCaml` can use this trait to infer
-/// the Rust representation when an `#[ocaml(as_ = "...")]` attribute is not
-/// explicitly provided for the target Rust type.
-pub trait DefaultRustMapping {
+/// It is the opposite of [`DefaultOCamlMapping`], and it is not used for now: the derive
+/// macros always start from the type of a Rust field, including `FromOCaml`. It is private
+/// for this reason. Note that the derive macros don't implement it for the types of the user.
+#[allow(dead_code)]
+pub(crate) trait DefaultRustMapping {
     /// The default Rust type that this OCaml type maps to.
     type RustType;
 }
@@ -86,6 +86,7 @@ impl_bidirectional_mapping_for_tuple! { (A, B, C, D, E, F), (OCamlA, OCamlB, OCa
 impl_bidirectional_mapping_for_tuple! { (A, B, C, D, E, F, G), (OCamlA, OCamlB, OCamlC, OCamlD, OCamlE, OCamlF, OCamlG) }
 impl_bidirectional_mapping_for_tuple! { (A, B, C, D, E, F, G, H), (OCamlA, OCamlB, OCamlC, OCamlD, OCamlE, OCamlF, OCamlG, OCamlH) }
 impl_bidirectional_mapping_for_tuple! { (A, B, C, D, E, F, G, H, I), (OCamlA, OCamlB, OCamlC, OCamlD, OCamlE, OCamlF, OCamlG, OCamlH, OCamlI) }
+impl_bidirectional_mapping_for_tuple! { (A, B, C, D, E, F, G, H, I, J), (OCamlA, OCamlB, OCamlC, OCamlD, OCamlE, OCamlF, OCamlG, OCamlH, OCamlI, OCamlJ) }
 
 // --- DefaultOCamlMapping for Generic Types ---
 

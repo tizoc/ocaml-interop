@@ -1,5 +1,4 @@
-(* Copyright (c) Viable Systems and TezEdge Contributors
-   SPDX-License-Identifier: MIT *)
+(* SPDX-License-Identifier: MIT *)
 
 type movement =
   | Step of int
@@ -34,6 +33,24 @@ module Rust = struct
     = "" "rust_add_unboxed_floats_noalloc"
   [@@unboxed] [@@noalloc]
 
+  external return_describe : int -> string = "rust_return_describe"
+
+  external return_same : string -> (bool[@untagged]) -> string
+    = "" "rust_return_same"
+
+  external return_unit : int -> (bool[@untagged]) -> unit
+    = "" "rust_return_unit"
+
+  external return_noalloc : (float[@unboxed]) -> (float[@unboxed])
+    = "" "rust_return_noalloc"
+  [@@noalloc]
+
+  type distances = { first : float; second : float }
+
+  external total_distance_noalloc : distances -> (float[@unboxed])
+    = "" "rust_total_distance_noalloc"
+  [@@noalloc]
+
   external increment_bytes : bytes -> int -> bytes = "rust_increment_bytes"
 
   external increment_ints_list : int list -> int list
@@ -64,6 +81,12 @@ module Rust = struct
   external call_ocaml_closure : (int -> int) -> (int, string) result
     = "rust_call_ocaml_closure"
 
+  external call_ocaml_closures_with_mixed_arguments :
+    (string -> string -> string) ->
+    (string -> string -> string -> string -> string) ->
+    string ->
+    string * string = "rust_call_ocaml_closures_with_mixed_arguments"
+
   external call_ocaml_closure_and_return_exn : (int -> int) -> (int, exn) result
     = "rust_call_ocaml_closure_and_return_exn"
 
@@ -71,6 +94,10 @@ module Rust = struct
     int -> int -> int -> int -> int -> int -> int -> int
     = "rust_rust_add_7ints_byte" "rust_rust_add_7ints"
   external rust_should_panic_with_message : string -> bool -> unit = "rust_should_panic_with_message"
+  external panic_with_custom_payload : unit -> unit = "rust_panic_with_custom_payload"
+  external dropped_payloads : unit -> int = "rust_dropped_payloads"
+  external nested_domain_lock : unit -> unit = "rust_nested_domain_lock"
+  external twice_in_other_thread : int -> int = "rust_twice_in_other_thread"
   external panic_while_releasing_lock : string -> bool -> unit = "rust_panic_while_releasing_lock"
 end
 
@@ -98,6 +125,41 @@ let test_add_unboxed_floats_noalloc () =
   Alcotest.(check (float 0.0))
     "Add two unboxed floats" 60.0
     (Rust.add_unboxed_floats_noalloc 10.0 50.0)
+
+let test_return () =
+  let check_string = Alcotest.(check string) in
+  check_string "Before the end" "negative" (Rust.return_describe (-1));
+  check_string "In a loop" "odd, divided by 3" (Rust.return_describe 9);
+  check_string "In a match" "zero" (Rust.return_describe 0);
+  check_string "At the end" "big" (Rust.return_describe 102);
+  check_string "At the end" "other" (Rust.return_describe 7);
+  check_string "An argument" "text" (Rust.return_same "text" true);
+  check_string "Not the argument" "different" (Rust.return_same "text" false);
+  Alcotest.(check bool) "Unit" true (Rust.return_unit 0 true = ());
+  Alcotest.(check bool) "Unit" true (Rust.return_unit 1 false = ());
+  Alcotest.(check (float 0.0)) "Without allocations" 0.0
+    (Rust.return_noalloc (-1.5));
+  Alcotest.(check (float 0.0)) "Without allocations" 1.5
+    (Rust.return_noalloc 1.5)
+
+let test_total_distance_noalloc () =
+  (* Converting the fields allocates in the major heap, which must not have any
+     effect in the values that OCaml has in registers and in the minor heap *)
+  let total = ref 0.0 in
+  let kept = ref [] in
+  for i = 1 to 500_000 do
+    let first = float_of_int i in
+    let distances = { Rust.first; second = first +. 1.0 } in
+    total := !total +. Rust.total_distance_noalloc distances;
+    if i mod 1000 = 0 then kept := distances :: !kept
+  done;
+  Alcotest.(check (float 0.0)) "Total" 250_001_000_000.0 !total;
+  List.iteri
+    (fun i { Rust.first; second } ->
+      let expected = float_of_int ((500 - i) * 1000) in
+      Alcotest.(check (float 0.0)) "First" expected first;
+      Alcotest.(check (float 0.0)) "Second" (expected +. 1.0) second)
+    !kept
 
 let test_increment_bytes () =
   let expected = Bytes.of_string "1111111111000000" in
@@ -196,6 +258,23 @@ let test_call_ocaml_closure () =
   in
   Alcotest.(check (list (result int string))) "Call a closure" expected result
 
+let test_call_ocaml_closures_with_mixed_arguments () =
+  (* The collections happen while Rust has the arguments of the next calls *)
+  let concat args =
+    Gc.compact ();
+    String.concat "," args
+  in
+  for i = 1 to 20 do
+    let text = string_of_int i in
+    Alcotest.(check (pair string string))
+      "Results"
+      (text ^ ",a", String.concat "," [ text; "b"; text; "c" ])
+      (Rust.call_ocaml_closures_with_mixed_arguments
+         (fun a b -> concat [ a; b ])
+         (fun a b c d -> concat [ a; b; c; d ])
+         text)
+  done
+
 let test_call_ocaml_closure_and_return_exn () =
   let expected =
     [ Ok 1; Error (Failure "some error message"); Error Not_found ]
@@ -228,6 +307,48 @@ let test_rust_panic_with_message () =
   with
   | RustPanic msg -> Alcotest.fail ("Expected no panic, but got RustPanic: " ^ msg)
   | exn -> Alcotest.fail ("Expected no panic, but got unexpected exception: " ^ Printexc.to_string exn)
+
+(* The exception is a heap allocated value like any other, so it moves *)
+let test_rust_panic_exception_moved_by_gc () =
+  let exception Fresh of string in
+  Callback.register_exception "rust_panic_exn" (Fresh "");
+  let check_panic message =
+    Alcotest.check_raises message (Fresh message) (fun () ->
+        Rust.rust_should_panic_with_message message true)
+  in
+  Fun.protect
+    ~finally:(fun () ->
+      Callback.register_exception "rust_panic_exn" (RustPanic ""))
+    (fun () ->
+      check_panic "before minor collection";
+      Gc.minor ();
+      check_panic "after minor collection";
+      let garbage = List.init 100_000 string_of_int in
+      check_panic "after reusing the minor heap";
+      Gc.compact ();
+      check_panic "after compaction";
+      ignore (Sys.opaque_identity garbage))
+
+let test_rust_panic_with_null_bytes () =
+  let message = "null \000 bytes \000" in
+  Alcotest.check_raises "The message is preserved" (RustPanic message)
+    (fun () -> Rust.rust_should_panic_with_message message true)
+
+(* Raising an exception skips the destructors of the Rust values in the stack *)
+let test_rust_panic_payload_is_dropped () =
+  let before = Rust.dropped_payloads () in
+  Alcotest.check_raises "Panic with a payload that isn't a string"
+    (RustPanic "Rust panic occurred, but unable to extract panic message.")
+    Rust.panic_with_custom_payload;
+  Alcotest.(check int) "Dropped payloads" 1 (Rust.dropped_payloads () - before)
+
+let test_nested_domain_lock () =
+  Alcotest.check_raises "The lock is held in exported functions"
+    (RustPanic "the current thread already holds the OCaml domain lock")
+    Rust.nested_domain_lock
+
+let test_domain_lock_in_other_thread () =
+  Alcotest.(check int) "Multiply by 2" 20 (Rust.twice_in_other_thread 10)
 
 let test_panic_while_releasing_lock () =
   let panic_message = "Testing panic during lock release" in
@@ -287,6 +408,11 @@ let () =
           test_case "Rust.twice_boxed_i32" `Quick test_twice_boxed_i32;
           test_case "Rust.twice_boxed_float" `Quick test_twice_boxed_float;
           test_case "Rust.twice_unboxed_float" `Quick test_twice_unboxed_float;
+          test_case "Rust.add_unboxed_floats_noalloc" `Quick
+            test_add_unboxed_floats_noalloc;
+          test_case "Rust.return" `Quick test_return;
+          test_case "Rust.total_distance_noalloc" `Quick
+            test_total_distance_noalloc;
           test_case "Rust.increment_bytes" `Quick test_increment_bytes;
           test_case "Rust.increment_ints_list" `Quick test_increment_ints_list;
           test_case "Rust.increment_ints_uniform_array" `Quick
@@ -305,10 +431,21 @@ let () =
           test_case "Rust.string_of_polymorphic_movement" `Quick
             test_interpret_polymorphic_movement;
           test_case "Rust.call_ocaml_closure" `Quick test_call_ocaml_closure;
+          test_case "Rust.call_ocaml_closures_with_mixed_arguments" `Quick
+            test_call_ocaml_closures_with_mixed_arguments;
           test_case "Rust.call_ocaml_closure_and_return_exn" `Quick
             test_call_ocaml_closure_and_return_exn;
           test_case "Rust.rust_rust_add_7ints" `Quick test_byte_function;
           test_case "Rust.rust_should_panic_with_message" `Quick test_rust_panic_with_message;
+          test_case "Rust.panic_exception_moved_by_gc" `Quick
+            test_rust_panic_exception_moved_by_gc;
+          test_case "Rust.panic_with_null_bytes" `Quick
+            test_rust_panic_with_null_bytes;
+          test_case "Rust.panic_payload_is_dropped" `Quick
+            test_rust_panic_payload_is_dropped;
+          test_case "Rust.nested_domain_lock" `Quick test_nested_domain_lock;
+          test_case "Rust.twice_in_other_thread" `Quick
+            test_domain_lock_in_other_thread;
           test_case "Rust.panic_while_releasing_lock" `Quick test_panic_while_releasing_lock;
         ] );
     ];

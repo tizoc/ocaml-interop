@@ -63,6 +63,8 @@ When OCaml invokes an exported Rust function:
 -   **Direct Primitive Type Returns:** Certain Rust primitive types can be returned directly. For a detailed
     list and explanation of these mappings, see Section 3.7 "Direct Primitive Type Mapping". This
     includes types like `f64`, `i64`, `i32`, `bool`, `isize`, and `()`.
+-   **`return`:** It can be used in the body as in any other function, except in the arguments of a macro
+    (e.g., `my_macro!(return value)`), where the attribute can't see it.
 
 ### 3.4 Panic Handling Mechanisms
 
@@ -130,8 +132,6 @@ the `noalloc` attribute can be used. This aligns with OCaml's `[@@noalloc]` attr
     *   **Immutable Runtime:** The Rust function *must* take an immutable reference to the OCaml
         runtime: [`&OCamlRuntime`](OCamlRuntime). The macro will produce a compile-time error if [`&mut OCamlRuntime`](OCamlRuntime)
         is used with `noalloc`, or if [`&OCamlRuntime`](OCamlRuntime) is used without `noalloc`.
-    *   **Internal Runtime Handle:** The macro uses `::ocaml_interop::internal::recover_runtime_handle()`
-        to obtain an immutable runtime handle, rather than the mutable version.
     *   **Implies `no_panic_catch`:** Functions marked with `noalloc` automatically have panic
         catching disabled, similar to specifying `no_panic_catch`. Any panic in a `noalloc`
         function will unwind across the FFI boundary, leading to undefined behavior.
@@ -172,7 +172,7 @@ overhead of boxing these values. The table below summarizes these direct mapping
 | `i32`     | `int32`           | `[@@unboxed]` (or on arg/ret type)   |
 | `bool`    | `bool`            | `[@untagged]` (or on arg/ret type)    |
 | `isize`   | `int`             | `[@untagged]` (or on arg/ret type)    |
-| `()`      | `unit`            | (Usually implicit for return; can be used for arguments) |
+| `()`      | `unit`            | None, it must not be `[@untagged]`    |
 
 **Note:** When using `[@@unboxed]` on the OCaml `external` function declaration, it applies to all
 eligible arguments and the return type. Alternatively, attributes like `(float [@unboxed])` or

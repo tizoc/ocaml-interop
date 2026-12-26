@@ -1,4 +1,3 @@
-// Copyright (c) Viable Systems and TezEdge Contributors
 // SPDX-License-Identifier: MIT
 
 use std::{marker::PhantomData, ops::Deref};
@@ -23,6 +22,12 @@ fn boxroot_fail() -> ! {
 
 impl<T> BoxRoot<T> {
     /// Creates a new root from an [`OCaml`]`<T>` value.
+    ///
+    /// # Panics
+    ///
+    /// Panics if the current thread doesn't hold the domain lock. This is only possible with
+    /// immediate values, like the ones created by [`OCaml::of_i32`], because the others can't
+    /// exist without it.
     pub fn new(val: OCaml<T>) -> BoxRoot<T> {
         if let Some(boxroot) = unsafe { boxroot_create(val.raw) } {
             BoxRoot {
@@ -40,6 +45,10 @@ impl<T> BoxRoot<T> {
     }
 
     /// Roots the OCaml value `val`, returning an [`OCamlRef`]`<T>`.
+    ///
+    /// # Panics
+    ///
+    /// Panics in the same case as [`BoxRoot::new`].
     pub fn keep<'tmp>(&'tmp mut self, val: OCaml<T>) -> OCamlRef<'tmp, T> {
         unsafe {
             if !boxroot_modify(&mut self.boxroot, val.raw) {
@@ -59,7 +68,7 @@ impl<T> Drop for BoxRoot<T> {
 impl<T> Deref for BoxRoot<T> {
     type Target = OCamlCell<T>;
 
-    fn deref(&self) -> OCamlRef<T> {
+    fn deref(&self) -> OCamlRef<'_, T> {
         unsafe { &*(boxroot_get_ref(self.boxroot) as *const OCamlCell<T>) }
     }
 }

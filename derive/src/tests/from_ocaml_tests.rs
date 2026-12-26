@@ -1,4 +1,3 @@
-// Copyright (c) Viable Systems and TezEdge Contributors
 // SPDX-License-Identifier: MIT
 
 #[cfg(test)]
@@ -155,8 +154,22 @@ mod tests {
             unsafe impl :: ocaml_interop :: FromOCaml < Point > for Point {
                 fn from_ocaml(v: :: ocaml_interop :: OCaml < Point >) -> Self {
                     unsafe {
-                        let rust_field_0 = v.field::< <f64 as :: ocaml_interop :: DefaultOCamlMapping>::OCamlType >(0).to_rust();
-                        let rust_field_1 = v.field::< <f64 as :: ocaml_interop :: DefaultOCamlMapping>::OCamlType >(1).to_rust();
+                        let is_float_record = {
+                            #[allow(unused_imports)]
+                            use ::ocaml_interop::internal::NonFloatFieldType as _;
+                            ::ocaml_interop::internal::FieldType::< <f64 as :: ocaml_interop :: DefaultOCamlMapping>::OCamlType >::IS_FLOAT &&
+                                ::ocaml_interop::internal::FieldType::< <f64 as :: ocaml_interop :: DefaultOCamlMapping>::OCamlType >::IS_FLOAT
+                        };
+                        let rust_field_0 = if is_float_record {
+                            ::ocaml_interop::internal::float_record_field(v, 0)
+                        } else {
+                            v.field::< <f64 as :: ocaml_interop :: DefaultOCamlMapping>::OCamlType >(0).to_rust()
+                        };
+                        let rust_field_1 = if is_float_record {
+                            ::ocaml_interop::internal::float_record_field(v, 1)
+                        } else {
+                            v.field::< <f64 as :: ocaml_interop :: DefaultOCamlMapping>::OCamlType >(1).to_rust()
+                        };
                         Self {
                             x: rust_field_0,
                             y: rust_field_1
@@ -206,8 +219,22 @@ mod tests {
             unsafe impl ::ocaml_interop :: FromOCaml<CustomType> for CustomType {
                 fn from_ocaml(v: ::ocaml_interop::OCaml<CustomType>) -> Self {
                     unsafe {
-                        let rust_field_0 = v.field::<OCamlInt>(0).to_rust();
-                        let rust_field_1 = v.field::< <String as ::ocaml_interop::DefaultOCamlMapping>::OCamlType >(1).to_rust();
+                        let is_float_record = {
+                            #[allow(unused_imports)]
+                            use ::ocaml_interop::internal::NonFloatFieldType as _;
+                            ::ocaml_interop::internal::FieldType::<OCamlInt>::IS_FLOAT &&
+                                ::ocaml_interop::internal::FieldType::< <String as ::ocaml_interop::DefaultOCamlMapping>::OCamlType >::IS_FLOAT
+                        };
+                        let rust_field_0 = if is_float_record {
+                            ::ocaml_interop::internal::boxed_float_record_field::<_, OCamlInt>(v, 0).to_rust()
+                        } else {
+                            v.field::<OCamlInt>(0).to_rust()
+                        };
+                        let rust_field_1 = if is_float_record {
+                            ::ocaml_interop::internal::boxed_float_record_field::<_, <String as ::ocaml_interop::DefaultOCamlMapping>::OCamlType >(v, 1).to_rust()
+                        } else {
+                            v.field::< <String as ::ocaml_interop::DefaultOCamlMapping>::OCamlType >(1).to_rust()
+                        };
                         Self {
                             count: rust_field_0,
                             name: rust_field_1
@@ -384,16 +411,13 @@ mod tests {
 
                         // Compare tag field with expected hash
                         if unsafe { v.field::<::ocaml_interop::OCamlInt>(0).raw() } == Step {
-                            let count = unsafe { v.field::<OCamlInt>(1).to_rust() };
-                            return Self::Step { count };
+                            let field0 = unsafe { v.field::<OCamlInt>(1).to_rust() };
+                            return Self::Step { count: field0 };
                         } else if unsafe { v.field::<::ocaml_interop::OCamlInt>(0).raw() } == SaveLogMessage {
-                            let (filename, message) = unsafe {
-                                v.field::<(
-                                    <String as ::ocaml_interop::DefaultOCamlMapping>::OCamlType,
-                                    <String as ::ocaml_interop::DefaultOCamlMapping>::OCamlType
-                                )>(1).to_rust()
-                            };
-                            return Self::SaveLogMessage { filename, message };
+                            let payload = unsafe { v.field::<()>(1) };
+                            let field0 = unsafe { payload.field::< <String as ::ocaml_interop::DefaultOCamlMapping>::OCamlType >(0).to_rust() };
+                            let field1 = unsafe { payload.field::< <String as ::ocaml_interop::DefaultOCamlMapping>::OCamlType >(1).to_rust() };
+                            return Self::SaveLogMessage { filename: field0, message: field1 };
                         } else {
                             panic!("Unknown block polymorphic variant tag when converting OCaml<Movement> to Movement");
                         }
@@ -461,8 +485,22 @@ mod tests {
             unsafe impl<'a> ::ocaml_interop::FromOCaml<Reference<'a> > for Reference<'a> {
                 fn from_ocaml(v: ::ocaml_interop::OCaml<Reference<'a> >) -> Self {
                     unsafe {
-                        let rust_field_0 = v.field::< <&'a str as ::ocaml_interop::DefaultOCamlMapping>::OCamlType >(0).to_rust();
-                        let rust_field_1 = v.field::< <i32 as ::ocaml_interop::DefaultOCamlMapping>::OCamlType >(1).to_rust();
+                        let is_float_record = {
+                            #[allow(unused_imports)]
+                            use ::ocaml_interop::internal::NonFloatFieldType as _;
+                            ::ocaml_interop::internal::FieldType::< <&'a str as ::ocaml_interop::DefaultOCamlMapping>::OCamlType >::IS_FLOAT &&
+                                ::ocaml_interop::internal::FieldType::< <i32 as ::ocaml_interop::DefaultOCamlMapping>::OCamlType >::IS_FLOAT
+                        };
+                        let rust_field_0 = if is_float_record {
+                            ::ocaml_interop::internal::boxed_float_record_field::<_, <&'a str as ::ocaml_interop::DefaultOCamlMapping>::OCamlType >(v, 0).to_rust()
+                        } else {
+                            v.field::< <&'a str as ::ocaml_interop::DefaultOCamlMapping>::OCamlType >(0).to_rust()
+                        };
+                        let rust_field_1 = if is_float_record {
+                            ::ocaml_interop::internal::boxed_float_record_field::<_, <i32 as ::ocaml_interop::DefaultOCamlMapping>::OCamlType >(v, 1).to_rust()
+                        } else {
+                            v.field::< <i32 as ::ocaml_interop::DefaultOCamlMapping>::OCamlType >(1).to_rust()
+                        };
                         Self {
                             data: rust_field_0,
                             count: rust_field_1
@@ -497,8 +535,22 @@ mod tests {
             {
                 fn from_ocaml(v: ::ocaml_interop::OCaml<GenericData<T, U> >) -> Self {
                     unsafe {
-                        let rust_field_0 = v.field::< <T as ::ocaml_interop::DefaultOCamlMapping>::OCamlType >(0).to_rust();
-                        let rust_field_1 = v.field::< <U as ::ocaml_interop::DefaultOCamlMapping>::OCamlType >(1).to_rust();
+                        let is_float_record = {
+                            #[allow(unused_imports)]
+                            use ::ocaml_interop::internal::NonFloatFieldType as _;
+                            ::ocaml_interop::internal::FieldType::< <T as ::ocaml_interop::DefaultOCamlMapping>::OCamlType >::IS_FLOAT &&
+                                ::ocaml_interop::internal::FieldType::< <U as ::ocaml_interop::DefaultOCamlMapping>::OCamlType >::IS_FLOAT
+                        };
+                        let rust_field_0 = if is_float_record {
+                            ::ocaml_interop::internal::boxed_float_record_field::<_, <T as ::ocaml_interop::DefaultOCamlMapping>::OCamlType >(v, 0).to_rust()
+                        } else {
+                            v.field::< <T as ::ocaml_interop::DefaultOCamlMapping>::OCamlType >(0).to_rust()
+                        };
+                        let rust_field_1 = if is_float_record {
+                            ::ocaml_interop::internal::boxed_float_record_field::<_, <U as ::ocaml_interop::DefaultOCamlMapping>::OCamlType >(v, 1).to_rust()
+                        } else {
+                            v.field::< <U as ::ocaml_interop::DefaultOCamlMapping>::OCamlType >(1).to_rust()
+                        };
                         Self {
                             primary: rust_field_0,
                             secondary: rust_field_1
@@ -525,8 +577,22 @@ mod tests {
             unsafe impl<T> ::ocaml_interop::FromOCaml<Container<T> > for Container<T> {
                 fn from_ocaml(v: ::ocaml_interop::OCaml<Container<T> >) -> Self {
                     unsafe {
-                        let rust_field_0 = v.field::< <Vec<Option<T> > as ::ocaml_interop::DefaultOCamlMapping>::OCamlType >(0).to_rust();
-                        let rust_field_1 = v.field::< <usize as ::ocaml_interop::DefaultOCamlMapping>::OCamlType >(1).to_rust();
+                        let is_float_record = {
+                            #[allow(unused_imports)]
+                            use ::ocaml_interop::internal::NonFloatFieldType as _;
+                            ::ocaml_interop::internal::FieldType::< <Vec<Option<T> > as ::ocaml_interop::DefaultOCamlMapping>::OCamlType >::IS_FLOAT &&
+                                ::ocaml_interop::internal::FieldType::< <usize as ::ocaml_interop::DefaultOCamlMapping>::OCamlType >::IS_FLOAT
+                        };
+                        let rust_field_0 = if is_float_record {
+                            ::ocaml_interop::internal::boxed_float_record_field::<_, <Vec<Option<T> > as ::ocaml_interop::DefaultOCamlMapping>::OCamlType >(v, 0).to_rust()
+                        } else {
+                            v.field::< <Vec<Option<T> > as ::ocaml_interop::DefaultOCamlMapping>::OCamlType >(0).to_rust()
+                        };
+                        let rust_field_1 = if is_float_record {
+                            ::ocaml_interop::internal::boxed_float_record_field::<_, <usize as ::ocaml_interop::DefaultOCamlMapping>::OCamlType >(v, 1).to_rust()
+                        } else {
+                            v.field::< <usize as ::ocaml_interop::DefaultOCamlMapping>::OCamlType >(1).to_rust()
+                        };
                         Self {
                             items: rust_field_0,
                             count: rust_field_1
@@ -655,8 +721,8 @@ mod tests {
                             let field0 = unsafe { v.field::< <String as ::ocaml_interop::DefaultOCamlMapping>::OCamlType >(1).to_rust() };
                             return Self::Success(field0);
                         } else if unsafe { v.field::<::ocaml_interop::OCamlInt>(0).raw() } == Error {
-                            let message = unsafe { v.field::< <String as ::ocaml_interop::DefaultOCamlMapping>::OCamlType >(1).to_rust() };
-                            return Self::Error { message };
+                            let field0 = unsafe { v.field::< <String as ::ocaml_interop::DefaultOCamlMapping>::OCamlType >(1).to_rust() };
+                            return Self::Error { message: field0 };
                         } else {
                             panic!("Unknown block polymorphic variant tag when converting OCaml<CustomTagged> to CustomTagged");
                         }

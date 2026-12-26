@@ -1,4 +1,4 @@
-.PHONY: test test-examples test-all
+.PHONY: test test-examples test-all lint
 
 test:
 	@echo "Running main crate tests..."
@@ -7,6 +7,8 @@ test:
 	cargo test -p ocaml-interop-derive
 	@echo "Running OCaml interop inspect tests..."
 	cargo test -p ocaml-interop-inspect
+	@echo "Running Dune builder tests..."
+	cargo test -p ocaml-interop-dune-builder
 
 test-examples:
 	@echo "Running rust-caller tests..."
@@ -31,3 +33,8 @@ test-examples:
 
 test-all: test test-examples
 	@echo "All tests (crate and examples) completed."
+
+lint:
+	cargo fmt --all --check
+	cargo clippy -p ocaml-interop -p ocaml-interop-derive -p ocaml-interop-inspect -p ocaml-interop-dune-builder \
+		--all-targets --features=ocaml-interop/without-ocamlopt,ocaml-interop/no-caml-startup -- -D warnings

@@ -4,7 +4,8 @@
 external rust_process_float : float -> float = "" "rust_process_float" [@@noalloc] [@@unboxed]
 external rust_process_int64 : int64 -> int64 = "" "rust_process_int64" [@@noalloc] [@@unboxed]
 external rust_process_bool : (bool [@untagged]) -> (bool [@untagged]) = "" "rust_process_bool" [@@noalloc]
-external rust_process_unit_to_unit : (unit [@untagged]) -> (unit [@untagged]) = "" "rust_process_unit_to_unit" [@@noalloc]
+(* unit is not a primitive type for the Rust function, so it must not be [@untagged] *)
+external rust_process_unit_to_unit : unit -> unit = "rust_process_unit_to_unit" [@@noalloc]
 external rust_process_isize : (int [@untagged]) -> (int [@untagged]) = "" "rust_process_isize" [@@noalloc]
 external rust_process_i32 : int32 -> int32 = "" "rust_process_i32" [@@noalloc] [@@unboxed]
 
@@ -39,7 +40,8 @@ let () =
 
   (* Test rust_process_unit_to_unit *)
   print_endline "OCaml: calling rust_process_unit_to_unit..."; flush stdout;
-  rust_process_unit_to_unit (); (* Implicitly asserts no exception *)
+  let unit_res = rust_process_unit_to_unit () in
+  assert (unit_res = ());
   print_endline "OCaml: rust_process_unit_to_unit returned."; flush stdout;
 
   (* Test rust_process_isize *)

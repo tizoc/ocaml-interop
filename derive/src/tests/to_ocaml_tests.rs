@@ -1,4 +1,3 @@
-// Copyright (c) Viable Systems and TezEdge Contributors
 // SPDX-License-Identifier: MIT
 
 use crate::to_ocaml::codegen::expand_to_ocaml;
@@ -21,23 +20,36 @@ fn test_to_ocaml_simple_struct_placeholder() {
                 &self,
                 cr: &'a mut ::ocaml_interop::OCamlRuntime
             ) -> ::ocaml_interop::OCaml<'a, MySimpleStruct> {
-                let record_root: ::ocaml_interop::BoxRoot<()> = ::ocaml_interop::BoxRoot::new(unsafe {
-                    ::ocaml_interop::OCaml::new(cr, ::ocaml_interop::internal::caml_alloc(3usize, 0))
-                });
+                let is_float_record = {
+                    #[allow(unused_imports)]
+                    use ::ocaml_interop::internal::NonFloatFieldType as _;
+                    ::ocaml_interop::internal::FieldType::<OCamlInt>::IS_FLOAT &&
+                        ::ocaml_interop::internal::FieldType::< <String as ::ocaml_interop::DefaultOCamlMapping>::OCamlType >::IS_FLOAT &&
+                        ::ocaml_interop::internal::FieldType::< <i64 as ::ocaml_interop::DefaultOCamlMapping>::OCamlType >::IS_FLOAT
+                };
+                let record_root: ::ocaml_interop::BoxRoot<()> = unsafe {
+                    ::ocaml_interop::internal::alloc_record(cr, 3usize, is_float_record)
+                };
 
                 let field_a_ocaml: ::ocaml_interop::OCaml<OCamlInt> = self.a.to_ocaml(cr);
                 unsafe {
-                    ::ocaml_interop::internal::store_field(record_root.get_raw(), 0usize, field_a_ocaml.raw());
+                    ::ocaml_interop::internal::store_record_field(
+                        record_root.get_raw(), 0usize, field_a_ocaml.raw(), is_float_record
+                    );
                 }
 
                 let field_b_ocaml: ::ocaml_interop::OCaml< <String as ::ocaml_interop::DefaultOCamlMapping>::OCamlType> = self.b.to_ocaml(cr);
                 unsafe {
-                    ::ocaml_interop::internal::store_field(record_root.get_raw(), 1usize, field_b_ocaml.raw());
+                    ::ocaml_interop::internal::store_record_field(
+                        record_root.get_raw(), 1usize, field_b_ocaml.raw(), is_float_record
+                    );
                 }
 
                 let field_c_ocaml: ::ocaml_interop::OCaml< <i64 as ::ocaml_interop::DefaultOCamlMapping>::OCamlType> = self.c.to_ocaml(cr);
                 unsafe {
-                    ::ocaml_interop::internal::store_field(record_root.get_raw(), 2usize, field_c_ocaml.raw());
+                    ::ocaml_interop::internal::store_record_field(
+                        record_root.get_raw(), 2usize, field_c_ocaml.raw(), is_float_record
+                    );
                 }
 
                 unsafe { ::ocaml_interop::OCaml::new(cr, record_root.get_raw()) }
@@ -86,11 +98,11 @@ fn test_to_ocaml_simple_enum() {
                         }
                         unsafe { ::ocaml_interop::OCaml::new(cr, block_root.get_raw()) }
                     }
-                    MySimpleEnum::C { val: ref val } => {
+                    MySimpleEnum::C { val: ref field0 } => {
                         let block_root: ::ocaml_interop::BoxRoot<()> = ::ocaml_interop::BoxRoot::new(unsafe {
                             ::ocaml_interop::OCaml::new(cr, ::ocaml_interop::internal::caml_alloc(1usize, 1))
                         });
-                        let ocaml_field0: ::ocaml_interop::OCaml< <String as ::ocaml_interop::DefaultOCamlMapping>::OCamlType> = val.to_ocaml(cr);
+                        let ocaml_field0: ::ocaml_interop::OCaml< <String as ::ocaml_interop::DefaultOCamlMapping>::OCamlType> = field0.to_ocaml(cr);
                         unsafe {
                             ::ocaml_interop::internal::store_field(block_root.get_raw(), 0usize, ocaml_field0.raw());
                         }
@@ -189,18 +201,28 @@ fn test_to_ocaml_generic_struct_placeholder() {
                 &self,
                 cr: &'a mut ::ocaml_interop::OCamlRuntime
             ) -> ::ocaml_interop::OCaml<'a, MyGenericStruct<T, U> > {
-                let record_root: ::ocaml_interop::BoxRoot<()> = ::ocaml_interop::BoxRoot::new(unsafe {
-                    ::ocaml_interop::OCaml::new(cr, ::ocaml_interop::internal::caml_alloc(2usize, 0))
-                });
+                let is_float_record = {
+                    #[allow(unused_imports)]
+                    use ::ocaml_interop::internal::NonFloatFieldType as _;
+                    ::ocaml_interop::internal::FieldType::< <T as ::ocaml_interop::DefaultOCamlMapping>::OCamlType >::IS_FLOAT &&
+                        ::ocaml_interop::internal::FieldType::< <U as ::ocaml_interop::DefaultOCamlMapping>::OCamlType >::IS_FLOAT
+                };
+                let record_root: ::ocaml_interop::BoxRoot<()> = unsafe {
+                    ::ocaml_interop::internal::alloc_record(cr, 2usize, is_float_record)
+                };
 
                 let field_data_ocaml: ::ocaml_interop::OCaml< <T as ::ocaml_interop::DefaultOCamlMapping>::OCamlType> = self.data.to_ocaml(cr);
                 unsafe {
-                    ::ocaml_interop::internal::store_field(record_root.get_raw(), 0usize, field_data_ocaml.raw());
+                    ::ocaml_interop::internal::store_record_field(
+                        record_root.get_raw(), 0usize, field_data_ocaml.raw(), is_float_record
+                    );
                 }
 
                 let field_info_ocaml: ::ocaml_interop::OCaml< <U as ::ocaml_interop::DefaultOCamlMapping>::OCamlType> = self.info.to_ocaml(cr);
                 unsafe {
-                    ::ocaml_interop::internal::store_field(record_root.get_raw(), 1usize, field_info_ocaml.raw());
+                    ::ocaml_interop::internal::store_record_field(
+                        record_root.get_raw(), 1usize, field_info_ocaml.raw(), is_float_record
+                    );
                 }
 
                 unsafe { ::ocaml_interop::OCaml::new(cr, record_root.get_raw()) }
@@ -378,16 +400,17 @@ fn test_to_ocaml_polymorphic_enum_with_payloads() {
                                 TAG_HASH
                             }
                         };
+                        let block_root: ::ocaml_interop::BoxRoot<()> = ::ocaml_interop::BoxRoot::new(unsafe {
+                            ::ocaml_interop::OCaml::new(cr, ::ocaml_interop::internal::caml_alloc(2usize, 0))
+                        });
+                        unsafe {
+                            ::ocaml_interop::internal::store_field(block_root.get_raw(), 0usize, polytag);
+                        }
                         let ocaml_payload_field0: ::ocaml_interop::OCaml< <f64 as ::ocaml_interop::DefaultOCamlMapping>::OCamlType> = field0.to_ocaml(cr);
                         unsafe {
-                            let block = ::ocaml_interop::internal::caml_alloc(
-                                2usize,
-                                ::ocaml_interop::internal::tag::TAG_POLYMORPHIC_VARIANT,
-                            );
-                            ::ocaml_interop::internal::store_field(block, 0, polytag);
-                            ::ocaml_interop::internal::store_field(block, 1, ocaml_payload_field0.raw());
-                            ::ocaml_interop::OCaml::new(cr, block)
+                            ::ocaml_interop::internal::store_field(block_root.get_raw(), 1usize, ocaml_payload_field0.raw());
                         }
+                        unsafe { ::ocaml_interop::OCaml::new(cr, block_root.get_raw()) }
                     }
                     PolymorphicEnum::Multiple(ref field0, ref field1) => {
                         let polytag = {
@@ -401,6 +424,13 @@ fn test_to_ocaml_polymorphic_enum_with_payloads() {
                             }
                         };
 
+                        let block_root: ::ocaml_interop::BoxRoot<()> = ::ocaml_interop::BoxRoot::new(unsafe {
+                            ::ocaml_interop::OCaml::new(cr, ::ocaml_interop::internal::caml_alloc(2usize, 0))
+                        });
+                        unsafe {
+                            ::ocaml_interop::internal::store_field(block_root.get_raw(), 0usize, polytag);
+                        }
+
                         // Create a tuple for the multiple payloads
                         let tuple_root: ::ocaml_interop::BoxRoot<()> = ::ocaml_interop::BoxRoot::new(unsafe {
                             ::ocaml_interop::internal::alloc_tuple(cr, 2usize)
@@ -413,14 +443,9 @@ fn test_to_ocaml_polymorphic_enum_with_payloads() {
                         unsafe { ::ocaml_interop::internal::store_field(tuple_root.get_raw(), 1usize, ocaml_field1_for_tuple.raw()); }
 
                         unsafe {
-                            let block = ::ocaml_interop::internal::caml_alloc(
-                                2usize,
-                                ::ocaml_interop::internal::tag::TAG_POLYMORPHIC_VARIANT,
-                            );
-                            ::ocaml_interop::internal::store_field(block, 0, polytag);
-                            ::ocaml_interop::internal::store_field(block, 1, tuple_root.get_raw());
-                            ::ocaml_interop::OCaml::new(cr, block)
+                            ::ocaml_interop::internal::store_field(block_root.get_raw(), 1usize, tuple_root.get_raw());
                         }
+                        unsafe { ::ocaml_interop::OCaml::new(cr, block_root.get_raw()) }
                     }
                 }
             }

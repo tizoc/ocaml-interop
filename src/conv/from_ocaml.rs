@@ -1,4 +1,3 @@
-// Copyright (c) Viable Systems and TezEdge Contributors
 // SPDX-License-Identifier: MIT
 
 use crate::{
@@ -110,7 +109,7 @@ unsafe impl FromOCaml<OCamlBytes> for Box<[u8]> {
 
 unsafe impl FromOCaml<OCamlBytes> for String {
     fn from_ocaml(v: OCaml<OCamlBytes>) -> Self {
-        unsafe { v.as_str_unchecked() }.to_owned()
+        String::from_utf8_lossy(v.as_bytes()).into_owned()
     }
 }
 
@@ -263,3 +262,14 @@ tuple_from_ocaml!(
     tuple_7: OCamlG => G,
     tuple_8: OCamlH => H,
     tuple_9: OCamlI => I);
+tuple_from_ocaml!(
+    fst: OCamlA => A,
+    snd: OCamlB => B,
+    tuple_3: OCamlC => C,
+    tuple_4: OCamlD => D,
+    tuple_5: OCamlE => E,
+    tuple_6: OCamlF => F,
+    tuple_7: OCamlG => G,
+    tuple_8: OCamlH => H,
+    tuple_9: OCamlI => I,
+    tuple_10: OCamlJ => J);

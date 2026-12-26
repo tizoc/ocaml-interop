@@ -8,9 +8,8 @@
     [`#[ocaml_interop::export]`](export)-annotated function).
 -   An [`OCaml<'gc, T>`](OCaml) value is guaranteed to be valid only for the duration of that `'gc`
     lifetime. If any invocation into OCaml occurs (which could potentially trigger the GC),
-    **or if the OCaml runtime is re-entered through any means (e.g., a nested
-    [`OCamlRuntime::with_domain_lock`] call, or a callback from OCaml back into Rust that then calls OCaml
-    again)**, an unrooted [`OCaml<T>`](OCaml) value may become stale (i.e., a dangling pointer). This is
+    **or if the OCaml runtime is re-entered through any means (e.g., a callback from OCaml back into
+    Rust that then calls OCaml again)**, an unrooted [`OCaml<T>`](OCaml) value may become stale (i.e., a dangling pointer). This is
     because such re-entrancy can lead to GC cycles or other runtime operations that invalidate
     previous, unrooted handles.
 -   **It is imperative to root OCaml values using [`BoxRoot<T>`](BoxRoot) if they need to be preserved
@@ -36,7 +35,7 @@
 
 OCaml tuples can be seamlessly converted to and from Rust tuples. The `ocaml-interop` crate
 provides implementations of [`ToOCaml<T>`](ToOCaml) and [`FromOCaml<T>`](FromOCaml) for tuples up to a certain arity
-(currently 9 elements), mapping OCaml's `*` types to Rust's `()` tuple types.
+(currently 10 elements), mapping OCaml's `*` types to Rust's `()` tuple types.
 
 **Key Concepts:**
 
@@ -82,6 +81,13 @@ field-by-field mapping.
         from the Rust struct name. For example, if your Rust struct is `MyPersonStruct` and the 
         OCaml record type should be represented as `OCamlPersonRecord`, use
         `#[derive(ToOCaml, FromOCaml)] #[ocaml(as_ = "OCamlPersonRecord")] struct MyPersonStruct { ... }`.
+        If the Rust type is generic, the marker type gets the same parameters, unless they are written
+        (e.g., `#[ocaml(as_ = "OCamlPair<T>")]`).
+*   **Records of Floats:** OCaml stores a record in which *every* field is declared as `float` as a
+    flat block of unboxed doubles. The derive macros use that layout for structs with named fields
+    when the OCaml type of every field is [`OCamlFloat`]. If the OCaml definition uses another type
+    that is represented as a `float` (e.g., `type meters = float`), map the field with
+    `#[ocaml(as_ = "OCamlFloat")]`, otherwise the layouts will not match.
 *   **Conversion Methods:**
     *   **From OCaml to Rust:** Once the [`FromOCaml<T>`](FromOCaml) trait is implemented via the derive macro,
         an `OCaml<YourRecordMarker>` (where `YourRecordMarker` is the Rust marker type for the OCaml

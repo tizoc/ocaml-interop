@@ -12,9 +12,11 @@ initialized; [`OCamlRuntime::init()`](OCamlRuntime::init) must not be called in 
     -   This function should be called once at the startup of the Rust program.
 -   **[`OCamlRuntimeStartupGuard`]:**
     -   An RAII guard instance returned by [`OCamlRuntime::init()`](OCamlRuntime::init).
-    -   Upon being dropped, this guard automatically executes
-        `boxroot_teardown` and `caml_shutdown` to ensure proper cleanup of the OCaml runtime.
+    -   Upon being dropped, this guard automatically executes `caml_shutdown`, that calls the functions
+        registered with `at_exit` and cleans up the OCaml runtime.
     -   It is `!Send` and `!Sync`.
+    -   It doesn't give access to the runtime. The domain lock must be acquired for that, as
+        described in the next section.
 
 ```rust,no_run
 use ocaml_interop::{OCamlRuntime, OCamlRuntimeStartupGuard};
@@ -35,6 +37,9 @@ Most OCaml operations mandate that the current thread holds the OCaml domain loc
     -   It ensures that the current thread is registered as an OCaml domain and acquires the OCaml
         runtime lock. The lock is released upon completion of the closure.
     -   All OCaml interactions should typically be performed within this closure.
+    -   It panics if the runtime is not running, or if the current thread already holds the lock,
+        so calls can't be nested. To let other threads acquire the lock in the middle of the
+        closure, use [`OCamlRuntime::releasing_runtime`](OCamlRuntime::releasing_runtime).
 
 ```rust,no_run
 # use ocaml_interop::{OCamlRuntime, OCamlRuntimeStartupGuard, ToOCaml, OCaml};

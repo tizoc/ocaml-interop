@@ -1,4 +1,3 @@
-// Copyright (c) Viable Systems and TezEdge Contributors
 // SPDX-License-Identifier: MIT
 
 use quote::quote;
@@ -74,8 +73,8 @@ impl InteropTypeDetail {
                 PrimitiveInteropType::F64 => "float_val".to_string(),
                 PrimitiveInteropType::I64 => "int64_val".to_string(),
                 PrimitiveInteropType::I32 => "int32_val".to_string(),
-                PrimitiveInteropType::Bool => "bool_val".to_string(),
-                PrimitiveInteropType::ISize => "int_val".to_string(),
+                // The native function takes both as an `isize`
+                PrimitiveInteropType::Bool | PrimitiveInteropType::ISize => "int_val".to_string(),
             }),
             _ => Err(syn::Error::new(
                 // This function should ideally only be called on primitives.
@@ -92,8 +91,9 @@ impl InteropTypeDetail {
                 PrimitiveInteropType::F64 => "alloc_float".to_string(),
                 PrimitiveInteropType::I64 => "alloc_int64".to_string(),
                 PrimitiveInteropType::I32 => "alloc_int32".to_string(),
-                PrimitiveInteropType::Bool => "make_ocaml_bool".to_string(),
-                PrimitiveInteropType::ISize => "make_ocaml_int".to_string(),
+                PrimitiveInteropType::Bool | PrimitiveInteropType::ISize => {
+                    "make_ocaml_int".to_string()
+                }
             }),
             _ => Err(syn::Error::new(
                 // This function should ideally only be called on primitives.
