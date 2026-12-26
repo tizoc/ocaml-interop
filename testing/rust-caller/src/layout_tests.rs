@@ -1,4 +1,3 @@
-// Copyright (c) Bruno Deferrari
 // SPDX-License-Identifier: MIT
 
 //! Round trips for the memory layouts that OCaml uses for each shape of type.

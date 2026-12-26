@@ -1,5 +1,4 @@
-(* Copyright (c) Viable Systems and TezEdge Contributors
-   SPDX-License-Identifier: MIT *)
+(* SPDX-License-Identifier: MIT *)
 
 (* Define various OCaml types to test the inspector *)
 

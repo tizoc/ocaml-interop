@@ -1,4 +1,3 @@
-// Copyright (c) Viable Systems and TezEdge Contributors
 // SPDX-License-Identifier: MIT
 
 //! Value representation types for OCaml value inspection.

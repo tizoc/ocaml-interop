@@ -1,4 +1,3 @@
-// Copyright (c) Viable Systems and TezEdge Contributors
 // SPDX-License-Identifier: MIT
 
 use ocaml_boxroot_sys::{boxroot_create, boxroot_delete, boxroot_teardown};

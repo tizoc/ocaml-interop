@@ -1,4 +1,3 @@
-// Copyright (c) Viable Systems and TezEdge Contributors
 // SPDX-License-Identifier: MIT
 
 #![doc(html_root_url = "https://docs.rs/ocaml-interop/0.12.0")]

@@ -1,4 +1,3 @@
-// Copyright (c) Bruno Deferrari
 // SPDX-License-Identifier: MIT
 
 use crate::common::attr_parsing::OCamlAttributes;

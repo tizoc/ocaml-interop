@@ -1,4 +1,3 @@
-// Copyright (c) Bruno Deferrari
 // SPDX-License-Identifier: MIT
 
 //! The OCaml runtime can be started only once per process, so there must be a single

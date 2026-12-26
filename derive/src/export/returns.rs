@@ -1,4 +1,3 @@
-// Copyright (c) Bruno Deferrari
 // SPDX-License-Identifier: MIT
 
 //! Support for `return` in the body of the exported functions.

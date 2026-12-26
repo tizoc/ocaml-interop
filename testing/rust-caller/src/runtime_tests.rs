@@ -1,4 +1,3 @@
-// Copyright (c) Bruno Deferrari
 // SPDX-License-Identifier: MIT
 
 //! Usage of the domain lock when the OCaml runtime is running. What happens before

@@ -1,4 +1,3 @@
-// Copyright (c) Viable Systems and TezEdge Contributors
 // SPDX-License-Identifier: MIT
 
 //! Defines the `DefaultOCamlMapping` trait and implementations for default

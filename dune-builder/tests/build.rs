@@ -1,4 +1,3 @@
-// Copyright (c) Bruno Deferrari
 // SPDX-License-Identifier: MIT
 
 //! Builds projects with different layouts, which requires OCaml and Dune.

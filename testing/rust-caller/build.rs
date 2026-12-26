@@ -1,4 +1,3 @@
-// Copyright (c) Viable Systems and TezEdge Contributors
 // SPDX-License-Identifier: MIT
 
 // DuneBuilder is a helper for building OCaml code with dune and collecting object

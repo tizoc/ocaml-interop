@@ -1,4 +1,3 @@
-// Copyright (c) Viable Systems and TezEdge Contributors
 // SPDX-License-Identifier: MIT
 
 use ocaml_interop_inspect::{inspect_raw_value, ValueRepr};

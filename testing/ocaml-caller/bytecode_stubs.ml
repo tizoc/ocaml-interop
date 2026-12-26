@@ -1,5 +1,4 @@
-(* Copyright (c) Bruno Deferrari
-   SPDX-License-Identifier: MIT *)
+(* SPDX-License-Identifier: MIT *)
 
 (* The bytecode runtime passes the arguments of a primitive in a different way
    when there are more than 5, so there must be cases on both sides of that. *)
