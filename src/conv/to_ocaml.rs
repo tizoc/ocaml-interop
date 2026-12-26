@@ -1,7 +1,7 @@
 // Copyright (c) Viable Systems and TezEdge Contributors
 // SPDX-License-Identifier: MIT
 
-use core::{borrow::Borrow, str};
+use core::borrow::Borrow;
 
 use ocaml_sys::{caml_alloc_float_array, caml_sys_store_double_field};
 
@@ -133,7 +133,9 @@ unsafe impl ToOCaml<OCamlBytes> for &[u8] {
 
 unsafe impl ToOCaml<String> for &[u8] {
     fn to_ocaml<'a>(&self, cr: &'a mut OCamlRuntime) -> OCaml<'a, String> {
-        alloc_string(cr, unsafe { str::from_utf8_unchecked(self) })
+        // OCaml strings and bytes have the same representation, and both can have any contents
+        let string = unsafe { alloc_bytes(cr, self).raw() };
+        unsafe { OCaml::new(cr, string) }
     }
 }
 
@@ -362,9 +364,6 @@ unsafe impl<A: BigarrayElt> ToOCaml<Array1<A>> for &[A] {
 // and implementing would force a copy.
 impl<A: BigarrayElt> Borrow<[A]> for OCaml<'_, Array1<A>> {
     fn borrow(&self) -> &[A] {
-        unsafe {
-            let ba = self.custom_ptr_val::<ocaml_sys::bigarray::Bigarray>();
-            core::slice::from_raw_parts((*ba).data as *const A, self.len())
-        }
+        self.as_slice()
     }
 }

@@ -139,6 +139,15 @@ let double_u16_array arr =
 
 let bigarray_size_in_bytes arr = Bigarray.Array1.size_in_bytes arr
 
+(* Maps [len] floats of the file, starting from the byte [pos] *)
+let map_floats path pos len =
+  let fd = Unix.openfile path [ Unix.O_RDONLY ] 0 in
+  let array =
+    Unix.map_file fd ~pos Bigarray.float64 Bigarray.c_layout false [| len |]
+  in
+  Unix.close fd;
+  Bigarray.array1_of_genarray array
+
 let register_late_function () =
   Callback.register "late_function" (fun n -> n + 1)
 
@@ -148,6 +157,7 @@ let () = at_exit (fun () -> rust_at_exit 42)
 
 let () =
   Callback.register "register_late_function" register_late_function;
+  Callback.register "map_floats" map_floats;
   Callback.register "bigarray_size_in_bytes" bigarray_size_in_bytes;
   Callback.register "increment_bytes" increment_bytes;
   Callback.register "decrement_bytes" decrement_bytes;

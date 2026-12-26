@@ -502,10 +502,21 @@ impl<A: bigarray::BigarrayElt> OCaml<'_, bigarray::Array1<A>> {
     }
 
     /// Get underlying data as Rust slice
+    ///
+    /// # Panics
+    ///
+    /// Panics if the data is not aligned, which is only possible for bigarrays that are not
+    /// allocated by OCaml, like the ones from `Unix.map_file` with an arbitrary position.
     pub fn as_slice(&self) -> &[A] {
+        if self.is_empty() {
+            // The pointer to the data can be null in this case
+            return &[];
+        }
         unsafe {
             let ba = self.custom_ptr_val::<ocaml_sys::bigarray::Bigarray>();
-            slice::from_raw_parts((*ba).data as *const A, self.len())
+            let data = (*ba).data as *const A;
+            assert!(data.is_aligned(), "the data of the bigarray is not aligned");
+            slice::from_raw_parts(data, self.len())
         }
     }
 }

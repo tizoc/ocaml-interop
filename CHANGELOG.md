@@ -47,6 +47,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   the lock, and instead of crashing when the OCaml runtime is not running.
 - **Breaking**: `char` can't be used as the element type of a bigarray anymore. It is bigger than an OCaml `char`,
   so the conversion from Rust wrote out of bounds. Use `u8` instead.
+- Conversion into slices of empty bigarrays that don't have data, and of bigarrays with data that is not aligned
+  (this one panics). Both are possible with `Unix.map_file`.
 - **Breaking**: `OCaml::box_value` only accepts values that are `Send` and `Sync`, because OCaml can use and drop
   them from any domain. Replace `RefCell` by `Mutex` or `RwLock` in the types that don't fulfill this.
 - Functions declared with `ocaml!` can be called if they are registered after a call that failed because they were

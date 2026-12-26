@@ -231,3 +231,48 @@ fn test_bytes_to_string_is_valid_utf8() {
         assert_eq!(bytes.to_rust::<String>(cr), "áé");
     });
 }
+
+#[test]
+fn test_mapped_bigarrays() {
+    use bigarray::Array1;
+    use std::borrow::Borrow;
+
+    ocaml! {
+        fn map_floats(path: String, pos: OCamlInt64, len: OCamlInt) -> Array1<f64>;
+    }
+
+    let path = std::env::temp_dir().join(format!("map-floats-{}", std::process::id()));
+    let contents: Vec<u8> = [1.5f64, 2.5, 3.5]
+        .iter()
+        .flat_map(|n| n.to_ne_bytes())
+        .collect();
+    std::fs::write(&path, contents).unwrap();
+    let path_str = path.to_str().unwrap();
+
+    with_domain_lock(|cr| {
+        let array = map_floats(cr, path_str, 8i64, 2i64);
+        assert_eq!(cr.get(&array).as_slice(), [2.5, 3.5]);
+
+        // The data pointer is null
+        let array = map_floats(cr, path_str, 0i64, 0i64);
+        let array = cr.get(&array);
+        assert_eq!(array.as_slice(), []);
+        let slice: &[f64] = array.borrow();
+        assert_eq!(slice, []);
+
+        // OCaml can access it, but it is not a valid slice
+        let array = map_floats(cr, path_str, 1i64, 2i64);
+        let array = cr.get(&array);
+        let result = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| array.as_slice()));
+        assert!(result.is_err());
+    });
+    std::fs::remove_file(path).unwrap();
+}
+
+#[test]
+fn test_invalid_utf8_to_ocaml_string() {
+    with_domain_lock(|cr| {
+        let string: BoxRoot<String> = b"abc\xff".as_slice().to_boxroot(cr);
+        assert_eq!(cr.get(&string).as_bytes(), b"abc\xff");
+    });
+}
