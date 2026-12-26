@@ -3,7 +3,7 @@
 
 use proc_macro2::Span;
 
-use crate::common::parsing::{EnumKind, FieldRep, TypeRep, TypeRepData, VariantRep};
+use crate::common::parsing::{EnumKind, FieldRep, TypeRep, TypeRepData, VariantKind, VariantRep};
 use crate::common::{OCamlInteropError, Result};
 
 /// Creates an error for when an attribute is used in the wrong context
@@ -82,6 +82,29 @@ pub fn validate_enum_has_variants(type_rep: &TypeRep) -> Result<()> {
     Ok(())
 }
 
+/// How many constructors with arguments OCaml accepts in a variant (`Config.max_tag + 1` in
+/// the compiler). Higher block tags are reserved.
+const MAX_BLOCK_VARIANTS: usize = 244;
+
+/// Validates that there are enough block tags for the variants with fields of a regular enum
+pub fn validate_block_variants_count(type_rep: &TypeRep) -> Result<()> {
+    if let TypeRepData::Enum {
+        variants,
+        kind: EnumKind::Regular,
+    } = &type_rep.data
+    {
+        let mut with_fields = variants.iter().filter(|v| v.kind != VariantKind::Unit);
+        if let Some(variant_rep) = with_fields.nth(MAX_BLOCK_VARIANTS) {
+            return Err(OCamlInteropError::validation_error(
+                format!("OCaml supports at most {MAX_BLOCK_VARIANTS} variants with fields"),
+                variant_rep.span,
+                None::<String>,
+            ));
+        }
+    }
+    Ok(())
+}
+
 /// General validation for a type representation
 pub fn validate_type_rep(type_rep: &TypeRep) -> Result<()> {
     // 1. Validate container-level attributes
@@ -89,6 +112,7 @@ pub fn validate_type_rep(type_rep: &TypeRep) -> Result<()> {
 
     // 2. Validate that enums have variants
     validate_enum_has_variants(type_rep)?;
+    validate_block_variants_count(type_rep)?;
 
     // 3. Validate type-specific elements
     match &type_rep.data {

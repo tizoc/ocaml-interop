@@ -21,7 +21,7 @@ use crate::common::{
 fn generate_unit_variant_arm(
     type_ident: &Ident,
     variant_rep: &crate::common::parsing::VariantRep,
-    unit_idx: Option<u8>,
+    unit_idx: Option<usize>,
 ) -> TokenStream {
     let variant_ident = &variant_rep.ident;
 
@@ -169,13 +169,13 @@ fn generate_field_conversions_with_suffix(
 fn generate_regular_block_variant_arm(
     type_ident: &Ident,
     variant_rep: &crate::common::parsing::VariantRep,
-    block_variant_idx: u8,
+    block_variant_idx: usize,
 ) -> TokenStream {
     let (pattern, field_idents) = generate_variant_pattern(variant_rep);
     let variant_ident = &variant_rep.ident;
 
     let block_root_var = Ident::new("block_root", variant_rep.span);
-    let block_allocation = create_ocaml_block(variant_rep.fields.len(), block_variant_idx as usize);
+    let block_allocation = create_ocaml_block(variant_rep.fields.len(), block_variant_idx);
     let field_processing = generate_field_conversions(
         &variant_rep.fields,
         &field_idents,
@@ -264,8 +264,8 @@ fn generate_regular_enum_arms(
     type_ident: &Ident,
     variants: &[crate::common::parsing::VariantRep],
 ) -> Vec<TokenStream> {
-    let mut unit_variant_idx = 0u8;
-    let mut block_variant_idx = 0u8;
+    let mut unit_variant_idx = 0usize;
+    let mut block_variant_idx = 0usize;
 
     variants
         .iter()

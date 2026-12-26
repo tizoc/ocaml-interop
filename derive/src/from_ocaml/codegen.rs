@@ -327,8 +327,8 @@ fn generate_regular_enum_body(
 ) -> Result<TokenStream> {
     let mut unit_variant_arms = Vec::new();
     let mut block_variant_arms = Vec::new();
-    let mut unit_variant_idx = 0u8;
-    let mut block_variant_idx = 0u8;
+    let mut unit_variant_idx = 0usize;
+    let mut block_variant_idx = 0usize;
 
     for variant_rep in variants {
         match variant_rep.kind {
