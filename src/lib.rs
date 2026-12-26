@@ -258,9 +258,7 @@ pub mod internal {
         alloc_record, boxed_float_record_field, float_record_field, store_record_field, FieldType,
         NonFloatFieldType,
     };
-    pub use crate::runtime::internal::{
-        local_runtime_handle, recover_runtime_handle, recover_runtime_handle_mut,
-    };
+    pub use crate::runtime::internal::local_runtime_handle;
     pub use ocaml_boxroot_sys::boxroot_teardown;
     pub use ocaml_sys::caml_hash_variant;
     use std::borrow::Cow;

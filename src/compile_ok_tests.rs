@@ -29,7 +29,7 @@ mod test_immediate_ocamlrefs {
 
     #[test]
     fn test_immediate_ocamlrefs() {
-        let cr = unsafe { crate::internal::recover_runtime_handle_mut() };
-        assert!(test_immediate_ocamlref(cr));
+        let mut cr = unsafe { crate::internal::local_runtime_handle() };
+        assert!(test_immediate_ocamlref(&mut cr));
     }
 }

@@ -3,19 +3,12 @@
 
 use ocaml_boxroot_sys::{boxroot_create, boxroot_delete, boxroot_teardown};
 use std::{
-    cell::UnsafeCell,
     marker::PhantomData,
     ops::{Deref, DerefMut},
     sync::atomic::{AtomicU8, Ordering},
 };
 
 use crate::{memory::OCamlRef, value::OCaml};
-
-thread_local! {
-  static TLS_RUNTIME: UnsafeCell<OCamlRuntime> = const { UnsafeCell::new({
-      OCamlRuntime { _not_send_sync: PhantomData }
-  })};
-}
 
 /// What is known about the state of the OCaml runtime: one of the `RUNTIME_*` constants.
 static RUNTIME_STATE: AtomicU8 = AtomicU8::new(RUNTIME_UNKNOWN);
@@ -197,31 +190,29 @@ impl Drop for OCamlBlockingSection {
 ///
 /// While the guard is alive the current OS thread is the **only** thread that
 /// can run OCaml code *inside this domain*.  That exclusivity makes it sound
-/// to hand out **one** mutable reference to the process-wide
-/// [`OCamlRuntime`] but only for the guard’s lifetime.
+/// to hand out **one** mutable reference to an [`OCamlRuntime`] handle, that is
+/// owned by the guard and can't outlive it.
 ///
 /// # Safety invariant
 ///
 /// *Each* live `OCamlDomainLock` owns the “entered” state of the current
 /// domain.  Creating a second guard simultaneously (nesting) would yield two
-/// overlapping `&mut OCamlRuntime` borrows (that is undefined behaviour in
-/// Rust) and would also violate the enter/leave protocol required by the OCaml
-/// C API.  Likewise, leaking a guard with `mem::forget` keeps the domain
-/// permanently *entered* and the mutable reference alive beyond its intended
-/// scope; both are unsound.
+/// handles that can be used at the same time, and would also violate the
+/// enter/leave protocol required by the OCaml C API.  Likewise, leaking a guard
+/// with `mem::forget` keeps the domain permanently *entered*.
 ///
-/// Consequently this type is **!Send + !Sync** and must remain on the thread
-/// where it was constructed.
+/// Consequently this type is **!Send + !Sync** (like the handle that it contains)
+/// and must remain on the thread where it was constructed.
 struct OCamlDomainLock {
-    _not_send_sync: PhantomData<*const ()>,
+    runtime: OCamlRuntime,
 }
 
 impl OCamlDomainLock {
     #[inline(always)]
     fn new() -> Self {
         assert_runtime_is_running();
-        // Besides leaving two overlapping mutable references to the runtime, trying to
-        // acquire the lock again would block forever.
+        // Besides leaving two handles to the runtime in use, trying to acquire the lock
+        // again would block forever.
         if is_domain_lock_held() {
             panic!("the current thread already holds the OCaml domain lock");
         }
@@ -230,7 +221,7 @@ impl OCamlDomainLock {
             ocaml_sys::caml_leave_blocking_section();
         };
         Self {
-            _not_send_sync: PhantomData,
+            runtime: unsafe { internal::local_runtime_handle() },
         }
     }
 }
@@ -247,13 +238,13 @@ impl Deref for OCamlDomainLock {
     type Target = OCamlRuntime;
 
     fn deref(&self) -> &OCamlRuntime {
-        unsafe { internal::recover_runtime_handle() }
+        &self.runtime
     }
 }
 
 impl DerefMut for OCamlDomainLock {
     fn deref_mut(&mut self) -> &mut OCamlRuntime {
-        unsafe { internal::recover_runtime_handle_mut() }
+        &mut self.runtime
     }
 }
 
@@ -319,13 +310,14 @@ extern "C" fn ocaml_interop_teardown(_unit: crate::RawOCaml) -> crate::RawOCaml 
 
 #[doc(hidden)]
 pub mod internal {
-    use super::{OCamlRuntime, TLS_RUNTIME};
+    use super::OCamlRuntime;
     use std::marker::PhantomData;
 
-    /// Creates a handle to the runtime for the functions called by OCaml.
+    /// Creates a handle to the runtime.
     ///
     /// It is returned by value for the caller to own it, so that references to it (and the
-    /// OCaml values that are bound to them) can't outlive the call.
+    /// OCaml values that are bound to them) can't outlive the function called by OCaml, or the
+    /// guard of the domain lock.
     ///
     /// # Safety
     ///
@@ -336,15 +328,5 @@ pub mod internal {
         OCamlRuntime {
             _not_send_sync: PhantomData,
         }
-    }
-
-    #[inline(always)]
-    pub unsafe fn recover_runtime_handle_mut() -> &'static mut OCamlRuntime {
-        TLS_RUNTIME.with(|cell| &mut *cell.get())
-    }
-
-    #[inline(always)]
-    pub unsafe fn recover_runtime_handle() -> &'static OCamlRuntime {
-        TLS_RUNTIME.with(|cell| &*cell.get())
     }
 }
