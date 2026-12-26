@@ -275,10 +275,10 @@ impl OCaml<'_, OCamlInt> {
         }
     }
 
-    // Creates an OCaml int from an `i64`.
-    //
-    // The conversion fails if the `i64` value doesn't fit in an OCaml fixnum and
-    // an error is returned instead.
+    /// Creates an OCaml int from an `i64`.
+    ///
+    /// The conversion fails if the `i64` value doesn't fit in an OCaml fixnum and
+    /// an error is returned instead.
     pub fn of_i64(n: i64) -> Result<OCaml<'static, OCamlInt>, OCamlFixnumConversionError> {
         if n > MAX_FIXNUM as i64 {
             Err(OCamlFixnumConversionError::InputTooBig(n))

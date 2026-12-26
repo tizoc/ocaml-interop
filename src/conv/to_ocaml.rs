@@ -13,8 +13,7 @@ use crate::{
     },
     mlvalues::{
         bigarray::{Array1, BigarrayElt},
-        OCamlBytes, OCamlFloat, OCamlInt, OCamlInt32, OCamlInt64, OCamlList, RawOCaml, FALSE, NONE,
-        TRUE,
+        OCamlBytes, OCamlFloat, OCamlInt, OCamlInt32, OCamlInt64, OCamlList, FALSE, NONE, TRUE,
     },
     runtime::OCamlRuntime,
     value::OCaml,
@@ -72,9 +71,15 @@ unsafe impl ToOCaml<()> for () {
     }
 }
 
+/// OCaml integers have one bit less, so there are values that they can't represent.
+/// Use [`OCaml::of_i64`] to get an error for them instead of a panic.
+///
+/// # Panics
+///
+/// The conversion panics if the value doesn't fit in an OCaml integer.
 unsafe impl ToOCaml<OCamlInt> for i64 {
-    fn to_ocaml<'a>(&self, cr: &'a mut OCamlRuntime) -> OCaml<'a, OCamlInt> {
-        unsafe { OCaml::new(cr, ((self << 1) | 1i64) as RawOCaml) }
+    fn to_ocaml<'a>(&self, _cr: &'a mut OCamlRuntime) -> OCaml<'a, OCamlInt> {
+        OCaml::of_i64(*self).unwrap_or_else(|error| panic!("{error}"))
     }
 }
 

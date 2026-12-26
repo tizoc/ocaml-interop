@@ -5,7 +5,7 @@
 //! and after that is in `tests/runtime_lifecycle.rs`, because it needs its own process.
 
 use crate::{twice, with_domain_lock};
-use ocaml_interop::{ocaml, BoxRoot, OCamlFloat, OCamlInt, OCamlRuntime, ToOCaml};
+use ocaml_interop::{ocaml, BoxRoot, OCaml, OCamlFloat, OCamlInt, OCamlRuntime, ToOCaml};
 use std::panic::{catch_unwind, AssertUnwindSafe};
 
 ocaml! {
@@ -93,4 +93,24 @@ mod many_parameters {
             assert_eq!(result.to_rust::<String>(cr), "owned 2 1 4 5 6 7 8 9 text");
         });
     }
+}
+
+#[test]
+fn test_integers_that_do_not_fit() {
+    const MAX: i64 = i64::MAX >> 1;
+    const MIN: i64 = i64::MIN >> 1;
+
+    with_domain_lock(|cr| {
+        for n in [MIN, -1, 0, 1, MAX] {
+            let ocaml_n: OCaml<OCamlInt> = n.to_ocaml(cr);
+            assert_eq!(ocaml_n.to_rust::<i64>(), n);
+        }
+        for n in [i64::MIN, MIN - 1, MAX + 1, i64::MAX] {
+            let result = catch_unwind(AssertUnwindSafe(|| {
+                let ocaml_n: OCaml<OCamlInt> = n.to_ocaml(cr);
+                ocaml_n.to_rust::<i64>()
+            }));
+            assert!(result.is_err(), "{n} was converted into {result:?}");
+        }
+    });
 }

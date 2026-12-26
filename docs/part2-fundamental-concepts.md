@@ -53,6 +53,7 @@ The traits [`ToOCaml<T>`](ToOCaml) and [`FromOCaml<T>`](FromOCaml) are provided 
 
 **Common Type Mappings:**
 -   Rust `i64` corresponds to OCaml `int` (represented as [`OCamlInt`]).
+    OCaml `int` has 63 bits, and the conversion of an `i64` that doesn't fit panics.
 -   Rust `f64` corresponds to OCaml `float` (represented as [`OCamlFloat`]).
 -   Rust `String`/`&str` corresponds to OCaml `string`.
 -   Rust `Vec<T>` corresponds to OCaml `list` or `array` (e.g., [`OCamlList<T>`](OCamlList),
