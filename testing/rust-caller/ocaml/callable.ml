@@ -137,8 +137,10 @@ let double_u16_array arr =
     Array1.(set arr i ((get arr i) * 2))
   done
 
+let bigarray_size_in_bytes arr = Bigarray.Array1.size_in_bytes arr
 
 let () =
+  Callback.register "bigarray_size_in_bytes" bigarray_size_in_bytes;
   Callback.register "increment_bytes" increment_bytes;
   Callback.register "decrement_bytes" decrement_bytes;
   Callback.register "increment_ints_list" increment_ints_list;

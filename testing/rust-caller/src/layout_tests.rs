@@ -187,3 +187,34 @@ fn test_polymorphic_variant_payload_survives_gc() {
         }
     });
 }
+
+#[test]
+fn test_bigarray_element_sizes() {
+    use bigarray::Array1;
+
+    macro_rules! check {
+        ($cr:expr, $elt:ty, $data:expr) => {{
+            ocaml! {
+                // Polymorphic, so it accepts all kinds
+                fn bigarray_size_in_bytes(array: Array1<$elt>) -> OCamlInt;
+            }
+            let data: &[$elt] = &$data;
+            let array: BoxRoot<Array1<$elt>> = data.to_boxroot($cr);
+            let size: i64 = bigarray_size_in_bytes($cr, &array).to_rust($cr);
+            assert_eq!(size as usize, std::mem::size_of_val(data));
+            assert_eq!($cr.get(&array).as_slice(), data);
+        }};
+    }
+
+    with_domain_lock(|cr| {
+        check!(cr, f32, [1.5, 2.5, 3.5]);
+        check!(cr, f64, [1.5, 2.5, 3.5]);
+        check!(cr, i8, [-1, 0, i8::MAX]);
+        check!(cr, u8, [0, 1, u8::MAX]);
+        check!(cr, i16, [-1, 0, i16::MAX]);
+        check!(cr, u16, [0, 1, u16::MAX]);
+        check!(cr, i32, [-1, 0, i32::MAX]);
+        check!(cr, i64, [-1, 0, i64::MAX]);
+        check!(cr, isize, [-1, 0, isize::MAX]);
+    });
+}

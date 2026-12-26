@@ -54,3 +54,16 @@ pub struct BigarraySliceEscapeCheck;
 /// let value: OCaml<String> = "test".to_ocaml(&mut guard);
 /// ```
 pub struct StartupGuardIsNotARuntimeHandle;
+
+// Checks that `char` is not accepted as the element of a bigarray: it takes 4 bytes in Rust,
+// but only 1 in OCaml.
+// Must fail with:
+// error[E0277]: the trait bound `char: BigarrayElt` is not satisfied
+/// ```compile_fail
+/// # use ocaml_interop::*;
+/// # use ocaml_interop::bigarray::Array1;
+/// # fn test(cr: &mut OCamlRuntime) {
+/// let arr: OCaml<Array1<char>> = ['a', 'b'].as_slice().to_ocaml(cr);
+/// # }
+/// ```
+pub struct NoCharBigarrays;

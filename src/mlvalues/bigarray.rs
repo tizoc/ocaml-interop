@@ -18,12 +18,11 @@ pub unsafe trait BigarrayElt: Copy {
     const KIND: i32;
 }
 
-// TODO:
-// assert that size_of::<$t>() matches caml_ba_element_size[$k]
-// Not sure we can check this at compile time,
-// when caml_ba_element_size is a C symbol
+// The size is that of the kind in OCaml, from `caml_ba_element_size`
 macro_rules! make_kind {
-    ($t:ty, $k:ident) => {
+    ($t:ty, $k:ident, $size:expr) => {
+        const _: () = assert!(core::mem::size_of::<$t>() == $size);
+
         unsafe impl BigarrayElt for $t {
             const KIND: i32 = ocaml_sys::bigarray::Kind::$k as i32;
         }
@@ -31,17 +30,18 @@ macro_rules! make_kind {
 }
 
 // In kind order
-// Skips some kinds OCaml supports: caml_int, complex32, complex64
-make_kind!(f32, FLOAT32);
-make_kind!(f64, FLOAT64);
-make_kind!(i8, SINT8);
-make_kind!(u8, UINT8);
-make_kind!(i16, SINT16);
-make_kind!(u16, UINT16);
-make_kind!(i32, INT32);
-make_kind!(i64, INT64);
-make_kind!(isize, NATIVE_INT);
-make_kind!(char, CHAR);
+// Skips some kinds OCaml supports: caml_int, complex32, complex64, char.
+// The elements of the last one are bytes, so it is not the kind for a Rust `char`. `u8` can
+// be used instead, because the data is represented in the same way.
+make_kind!(f32, FLOAT32, 4);
+make_kind!(f64, FLOAT64, 8);
+make_kind!(i8, SINT8, 1);
+make_kind!(u8, UINT8, 1);
+make_kind!(i16, SINT16, 2);
+make_kind!(u16, UINT16, 2);
+make_kind!(i32, INT32, 4);
+make_kind!(i64, INT64, 8);
+make_kind!(isize, NATIVE_INT, core::mem::size_of::<ocaml_sys::Value>());
 
 pub struct Array1<A: BigarrayElt> {
     _marker: PhantomData<A>,
