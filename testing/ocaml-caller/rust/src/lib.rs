@@ -520,6 +520,23 @@ pub fn rust_return_noalloc(_cr: &OCamlRuntime, num: f64) -> f64 {
     num
 }
 
+/// Returns the last text of a list that is not empty. The other arguments have no names.
+#[ocaml_interop::export]
+pub fn rust_last_text(
+    _: &mut OCamlRuntime,
+    mut texts: OCaml<OCamlList<String>>,
+    _: OCaml<()>,
+    _: BoxRoot<String>,
+    _: bool,
+) -> OCaml<String> {
+    let mut last = texts.hd().expect("empty list");
+    while let Some((text, rest)) = texts.uncons() {
+        last = text;
+        texts = rest;
+    }
+    last
+}
+
 // --- Portfolio Management Types and Functions for OCaml Interop ---
 
 #[derive(FromOCaml, ToOCaml, DefaultOCamlMapping, OCamlDescriber, PartialEq, Eq)]

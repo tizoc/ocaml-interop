@@ -22,6 +22,10 @@ pub fn process_bytes(cr: &mut OCamlRuntime, data: OCaml<OCamlBytes>) -> OCaml<OC
     `cr: &OCamlRuntime` with `noalloc`) as their first argument, take at least one additional
     argument (OCaml `external` functions always have at least one parameter—use `OCaml<()>` for
     `unit`), and cannot be `async`, generic, variadic, or `extern "C-unwind"`.
+-   The arguments can be declared as in any other function, for example as `_` or `mut list`. The
+    runtime can be `_` too, but not a pattern with something else.
+-   The generated function keeps the attributes and the documentation comments, except
+    `#[export_name = "..."]`, that is rejected.
 -   **Teardown in OCaml-driven programs:** `ocaml-interop` also exports an `ocaml_interop_teardown`
     C function (`external teardown : unit -> unit = "ocaml_interop_teardown"`) that frees
     `boxroot` pools. Calling it is optional for normal process exit, and should only be done after

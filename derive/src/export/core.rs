@@ -13,6 +13,7 @@ pub(crate) struct ExportedFnData {
     pub(crate) noalloc: bool,
 
     // Original function elements
+    pub(crate) attrs: Vec<syn::Attribute>, // Doc comments, lint levels, etc., for the native fn
     pub(crate) native_fn_name: syn::Ident, // Name of the original Rust function, used for the extern "C" native fn
     pub(crate) visibility: syn::Visibility, // Original visibility, for bytecode stub
     pub(crate) original_fn_block: Box<syn::Block>, // The original function's body
@@ -22,7 +23,7 @@ pub(crate) struct ExportedFnData {
     pub(crate) abi: Option<syn::Abi>,
 
     // Runtime argument details
-    pub(crate) runtime_arg_pat: Box<Pat>,
+    pub(crate) runtime_arg_pat: Box<Pat>, // An identifier or `_`
     pub(crate) runtime_arg_ty: Box<Type>,
 
     // Processed user-provided arguments (details for C signature, Rust initialization, type info)

@@ -91,6 +91,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Functions declared with `ocaml!` can be any of the ones that OCaml defines together with `let rec ... and ...`. Only
   the first one worked. Calling something that is not a function, like an `int`, panics instead of crashing.
 - Joining a thread that used OCaml blocked forever if the runtime was shut down before the thread finished.
+- `#[ocaml_interop::export]` accepts `_` and `mut` in the declarations of all the arguments, and any path for
+  `OCamlRuntime`. They didn't compile in most of the cases.
+- `#[ocaml_interop::export]` keeps the documentation comments and the attributes of the function, like `#[allow(...)]`.
+  They were ignored.
+- **Breaking**: `#[ocaml_interop::export]` rejects `#[export_name = "..."]`. It was ignored.
 
 ## [0.12.0] - 2025-05-16
 

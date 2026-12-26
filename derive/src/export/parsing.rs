@@ -132,6 +132,7 @@ pub(crate) fn parse_export_definition(
         bytecode_fn_name_opt,
         no_panic_catch,
         noalloc,
+        attrs: input_fn.attrs.clone(),
         native_fn_name,
         visibility,
         original_fn_block: function_body,

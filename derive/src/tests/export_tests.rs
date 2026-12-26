@@ -936,11 +936,11 @@ fn test_bool_arg_and_return() {
 
     let expected_expansion = quote! {
         #[no_mangle]
-        pub extern "C" fn process_bool(__ocaml_interop_arg_0: isize) -> isize {
+        pub extern "C" fn process_bool(val: isize) -> isize {
             let result = ::std::panic::catch_unwind(::std::panic::AssertUnwindSafe(| | {
                 let mut __ocaml_interop_runtime = unsafe { ::ocaml_interop::internal::local_runtime_handle() };
                 let cr : &mut OCamlRuntime = &mut __ocaml_interop_runtime;
-                let val: bool = __ocaml_interop_arg_0 != 0;
+                let val: bool = val != 0;
                 let result_from_body: bool = {
                     !val
                 };
@@ -997,7 +997,7 @@ fn test_bytecode_all_primitives_args_and_return() {
         pub extern "C" fn process_all_primitives(
             arg_i64: i64,
             arg_f64: f64,
-            __ocaml_interop_arg_2: isize,
+            arg_bool: isize,
             arg_isize: isize,
             arg_i32: i32,
             arg_ocaml_int: ::ocaml_interop::RawOCaml
@@ -1005,7 +1005,7 @@ fn test_bytecode_all_primitives_args_and_return() {
             let result = ::std::panic::catch_unwind(::std::panic::AssertUnwindSafe(| | {
                 let mut __ocaml_interop_runtime = unsafe { ::ocaml_interop::internal::local_runtime_handle() };
                 let cr: &mut OCamlRuntime = &mut __ocaml_interop_runtime;
-                let arg_bool: bool = __ocaml_interop_arg_2 != 0;
+                let arg_bool: bool = arg_bool != 0;
                 let arg_ocaml_int: OCaml<OCamlInt> = unsafe { ::ocaml_interop::OCaml::<OCamlInt>::new(cr, arg_ocaml_int) };
                 let result_from_body: i64 = {
                     let ocaml_int_val: i64 = arg_ocaml_int.to_rust();
@@ -1143,5 +1143,116 @@ fn test_bytecode_up_to_5_args_are_passed_directly() {
             arg_count > 5,
             "{arg_count} args"
         );
+    }
+}
+
+#[test]
+fn test_patterns_of_the_arguments() {
+    let input_function = quote! {
+        pub fn patterns(_: &mut OCamlRuntime, mut a: OCaml<String>, _: BoxRoot<String>, _: bool, mut b: f64) {}
+    };
+
+    let native_fn =
+        extract_main_export_function(export_internal_logic(quote! {}, input_function).unwrap())
+            .to_string();
+
+    let params = quote! {
+        a: ::ocaml_interop::RawOCaml,
+        __ocaml_interop_arg_1: ::ocaml_interop::RawOCaml,
+        __ocaml_interop_arg_2: isize,
+        mut b: f64
+    };
+    assert!(native_fn.contains(&format!("({params})")), "{native_fn}");
+    for initialization in [
+        quote! { let __ocaml_interop_cr: &mut OCamlRuntime = &mut __ocaml_interop_runtime; },
+        quote! {
+            let mut a: OCaml<String> =
+                unsafe { ::ocaml_interop::OCaml::<String>::new(__ocaml_interop_cr, a) };
+        },
+        quote! {
+            let _: BoxRoot<String> = ::ocaml_interop::BoxRoot::new(unsafe {
+                ::ocaml_interop::OCaml::<String>::new(__ocaml_interop_cr, __ocaml_interop_arg_1)
+            });
+        },
+        quote! { let _: bool = __ocaml_interop_arg_2 != 0; },
+    ] {
+        assert!(
+            native_fn.contains(&initialization.to_string()),
+            "{initialization} is not in {native_fn}"
+        );
+    }
+}
+
+#[test]
+fn test_attributes_are_kept() {
+    let attributes = quote! {
+        #[doc = " Documented"]
+        #[allow(unused_variables)]
+        #[must_use]
+    };
+    let input_function = quote! {
+        #attributes
+        pub fn with_attributes(cr: &mut OCamlRuntime, a: f64) -> f64 { a }
+    };
+
+    let (native_fn, bytecode_fn) =
+        extract_generated_functions(export_internal_logic(quote! {}, input_function).unwrap());
+
+    let start = quote! { #attributes #[no_mangle] pub extern "C" fn with_attributes }.to_string();
+    assert!(native_fn.to_string().starts_with(&start), "{native_fn}");
+    let bytecode_fn = bytecode_fn.unwrap().to_string();
+    assert!(!bytecode_fn.contains("Documented"), "{bytecode_fn}");
+}
+
+#[test]
+fn test_paths_of_the_runtime() {
+    let export = |ty: TokenStream| {
+        let input_function = quote! { pub fn function(cr: &mut #ty, a: OCaml<String>) {} };
+        export_internal_logic(quote! {}, input_function)
+    };
+
+    for ty in [
+        quote! { OCamlRuntime },
+        quote! { ::ocaml_interop::OCamlRuntime },
+        quote! { prelude::OCamlRuntime },
+    ] {
+        assert!(export(ty.clone()).is_ok(), "{ty}");
+    }
+    for ty in [
+        quote! { Runtime },
+        quote! { OCamlRuntime<u8> },
+        quote! { (OCamlRuntime,) },
+    ] {
+        let error = export(ty.clone()).unwrap_err().to_string();
+        assert!(error.contains("OCamlRuntime reference"), "{ty}: {error}");
+    }
+}
+
+#[test]
+fn test_error_runtime_pattern_and_export_name() {
+    for (input_function, expected) in [
+        (
+            quote! { pub fn function(ref cr: &mut OCamlRuntime, a: OCaml<String>) {} },
+            "an identifier or `_`",
+        ),
+        (
+            quote! {
+                #[export_name = "another"]
+                pub fn function(cr: &mut OCamlRuntime, a: OCaml<String>) {}
+            },
+            "`export_name` is not supported",
+        ),
+        (
+            quote! {
+                #[unsafe(export_name = "another")]
+                pub fn function(cr: &mut OCamlRuntime, a: OCaml<String>) {}
+            },
+            "`export_name` is not supported",
+        ),
+    ] {
+        let error = export_internal_logic(quote! {}, input_function)
+            .unwrap_err()
+            .to_string();
+        assert!(error.contains(expected), "{error}");
     }
 }

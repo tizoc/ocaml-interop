@@ -62,6 +62,10 @@ external add_floats : (float[@unboxed]) -> (float[@unboxed]) -> (float[@unboxed]
 external return_same : string -> (bool[@untagged]) -> string
   = "__ocaml_interop_rust_return_same_byte" "rust_return_same"
 
+external last_text :
+  string list -> unit -> string -> (bool[@untagged]) -> string
+  = "__ocaml_interop_rust_last_text_byte" "rust_last_text"
+
 let test_primitives () =
   Alcotest.(check int) "int" (-42) (twice (-21));
   Alcotest.(check bool) "true" false (negate true);
@@ -91,6 +95,11 @@ let test_automatic_stubs () =
   Alcotest.(check string)
     "Mixed arguments" "different"
     (return_same "text" false)
+
+let test_argument_patterns () =
+  Alcotest.(check string)
+    "Last text" "c"
+    (last_text [ "a"; "b"; "c" ] () "ignored" true)
 
 let test_5_arguments () =
   Alcotest.(check string)
@@ -123,6 +132,7 @@ let () =
           test_case "convert_bool_results" `Quick test_bool_results;
           test_case "pass_values" `Quick test_values;
           test_case "use_automatic_stubs" `Quick test_automatic_stubs;
+          test_case "ignore_arguments" `Quick test_argument_patterns;
           test_case "pass_5_arguments" `Quick test_5_arguments;
           test_case "pass_6_arguments" `Quick test_6_arguments;
           test_case "raise_panic" `Quick test_panic;

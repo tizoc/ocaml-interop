@@ -2,12 +2,29 @@
 
 use proc_macro2::{Span, TokenStream};
 use quote::{format_ident, quote, quote_spanned};
-use syn::{ext::IdentExt, spanned::Spanned, Error};
+use syn::{ext::IdentExt, spanned::Spanned, Error, Ident, Pat};
 
 use crate::export::{
     core::{ExportedFnData, InteropTypeDetail, PrimitiveInteropType, ProcessedArg},
     returns::body_as_expression,
 };
+
+/// The name of an argument in the generated code: the same that the user gave to it, unless the
+/// pattern is something else, like `_`.
+fn argument_ident(pattern: &Pat, default: impl FnOnce() -> Ident) -> Ident {
+    match pattern {
+        Pat::Ident(pattern) => pattern.ident.clone(),
+        _ => default(),
+    }
+}
+
+/// The name of the runtime. The arguments borrow it from the variable of the user, so that they
+/// can't be used after anything that could move the values.
+fn runtime_ident(data: &ExportedFnData) -> Ident {
+    argument_ident(&data.runtime_arg_pat, || {
+        format_ident!("__ocaml_interop_cr")
+    })
+}
 
 /// Generate function parameter signature and initialization code for arguments
 fn process_function_arguments(
@@ -15,17 +32,20 @@ fn process_function_arguments(
 ) -> Result<(Vec<TokenStream>, Vec<TokenStream>), Error> {
     let mut extern_c_fn_params_sig_parts = Vec::new();
     let mut initializations = Vec::new();
+    let runtime_ident = runtime_ident(data);
 
     for (idx, arg) in data.processed_args.iter().enumerate() {
         let original_pat = &arg.pattern;
         let original_rust_ty = &arg.original_rust_type;
+        let raw_ident = argument_ident(original_pat, || {
+            format_ident!("__ocaml_interop_arg_{}", idx)
+        });
 
         match &arg.type_detail {
             InteropTypeDetail::Primitive {
                 primitive_type: PrimitiveInteropType::Bool,
                 ..
             } => {
-                let raw_ident = format_ident!("__ocaml_interop_arg_{}", idx);
                 let sig_part = quote_spanned! {original_rust_ty.span()=> #raw_ident: isize };
                 extern_c_fn_params_sig_parts.push(sig_part);
 
@@ -41,23 +61,21 @@ fn process_function_arguments(
                 // No special initialization for primitives
             }
             InteropTypeDetail::OCaml { inner_type, .. } => {
-                let sig_part = quote_spanned! {original_rust_ty.span()=> #original_pat: ::ocaml_interop::RawOCaml };
+                let sig_part = quote_spanned! {original_rust_ty.span()=> #raw_ident: ::ocaml_interop::RawOCaml };
                 extern_c_fn_params_sig_parts.push(sig_part);
 
-                let runtime_arg_pat = &data.runtime_arg_pat;
                 let init_part = quote_spanned! {original_rust_ty.span()=>
-                    let #original_pat : #original_rust_ty = unsafe { ::ocaml_interop::OCaml::<#inner_type>::new(#runtime_arg_pat, #original_pat) };
+                    let #original_pat : #original_rust_ty = unsafe { ::ocaml_interop::OCaml::<#inner_type>::new(#runtime_ident, #raw_ident) };
                 };
                 initializations.push(init_part);
             }
             InteropTypeDetail::BoxRoot { inner_type, .. } => {
-                let sig_part = quote_spanned! {original_rust_ty.span()=> #original_pat: ::ocaml_interop::RawOCaml };
+                let sig_part = quote_spanned! {original_rust_ty.span()=> #raw_ident: ::ocaml_interop::RawOCaml };
                 extern_c_fn_params_sig_parts.push(sig_part);
 
-                let runtime_arg_pat = &data.runtime_arg_pat;
                 let init_part = quote_spanned! {original_rust_ty.span()=>
                     let #original_pat : #original_rust_ty = ::ocaml_interop::BoxRoot::new(unsafe {
-                        ::ocaml_interop::OCaml::<#inner_type>::new(#runtime_arg_pat, #original_pat)
+                        ::ocaml_interop::OCaml::<#inner_type>::new(#runtime_ident, #raw_ident)
                     });
                 };
                 initializations.push(init_part);
@@ -360,19 +378,23 @@ fn bytecode_stub_name(data: &ExportedFnData) -> Option<syn::Ident> {
 /// Main entry point for generating export function code
 pub(crate) fn expand_function_from_data(data: &ExportedFnData) -> Result<TokenStream, Error> {
     // Step 1: Generate runtime handle recovery code
-    let runtime_arg_pat = &data.runtime_arg_pat;
+    let runtime_ident = runtime_ident(data);
+    let runtime_mutability = match &*data.runtime_arg_pat {
+        Pat::Ident(pattern) => pattern.mutability,
+        _ => None,
+    };
     let runtime_arg_ty = &data.runtime_arg_ty;
     // The handle must be a local variable. With a `'static` reference, the values created
     // or received by the function could outlive the call without being rooted.
     let runtime_handle_recovery = if data.noalloc {
         quote! {
             let __ocaml_interop_runtime = unsafe { ::ocaml_interop::internal::local_runtime_handle() };
-            let #runtime_arg_pat : #runtime_arg_ty = &__ocaml_interop_runtime;
+            let #runtime_mutability #runtime_ident : #runtime_arg_ty = &__ocaml_interop_runtime;
         }
     } else {
         quote! {
             let mut __ocaml_interop_runtime = unsafe { ::ocaml_interop::internal::local_runtime_handle() };
-            let #runtime_arg_pat : #runtime_arg_ty = &mut __ocaml_interop_runtime;
+            let #runtime_mutability #runtime_ident : #runtime_arg_ty = &mut __ocaml_interop_runtime;
         }
     };
 
@@ -412,9 +434,11 @@ pub(crate) fn expand_function_from_data(data: &ExportedFnData) -> Result<TokenSt
     };
 
     // Step 6: Generate the native function implementation
+    let attrs = &data.attrs;
     let visibility = &data.visibility;
     let native_fn_name = &data.native_fn_name;
     let native_fn_impl = quote! {
+        #(#attrs)*
         #[no_mangle]
         #visibility extern "C" fn #native_fn_name(#(#extern_c_fn_params_sig_parts),*) #extern_c_return_type_sig {
             #final_panic_handled_logic

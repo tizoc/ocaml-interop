@@ -1,47 +1,45 @@
 // SPDX-License-Identifier: MIT
 
-use quote::quote;
-use syn::{Error, Type};
+use syn::{Attribute, Error, Meta, Pat, Type};
 
 use crate::export::core::{ExportedFnData, InteropTypeDetail};
 
 /// Validates that the runtime argument is a proper OCamlRuntime reference
 fn validate_runtime_arg(data: &ExportedFnData) -> Result<(), Error> {
-    match &*data.runtime_arg_ty {
-        Type::Reference(type_ref) => {
-            // Check if the referenced type is OCamlRuntime
-            if let Type::Path(type_path) = &*type_ref.elem {
-                let path_str = quote!(#type_path).to_string();
-                if !(path_str == "OCamlRuntime"
-                    || path_str == "ocaml_interop :: OCamlRuntime"
-                    || path_str == ":: ocaml_interop :: OCamlRuntime")
-                {
-                    return Err(Error::new_spanned(
-                        &data.runtime_arg_ty,
-                        "Exported functions must take an OCamlRuntime reference (e.g., `rt: &OCamlRuntime` or `rt: &mut OCamlRuntime`) as their first argument.",
-                    ));
-                }
-            } else {
-                // Referenced type is not a path, so not OCamlRuntime
-                return Err(Error::new_spanned(
-                    &data.runtime_arg_ty,
-                    "Exported functions must take an OCamlRuntime reference (e.g., `rt: &OCamlRuntime` or `rt: &mut OCamlRuntime`) as their first argument.",
-                ));
-            }
+    let type_ref = match &*data.runtime_arg_ty {
+        Type::Reference(type_ref) if is_runtime_type(&type_ref.elem) => type_ref,
+        _ => return Err(Error::new_spanned(
+            &data.runtime_arg_ty,
+            "Exported functions must take an OCamlRuntime reference (e.g., `rt: &OCamlRuntime` or `rt: &mut OCamlRuntime`) as their first argument.",
+        )),
+    };
 
-            // Validate OCamlRuntime argument mutability based on noalloc
-            let is_mutable_runtime = type_ref.mutability.is_some();
-            validate_runtime_mutability(data, is_mutable_runtime)?;
-
-            Ok(())
-        }
-        _ => {
-            // Not a reference type at all
-            Err(Error::new_spanned(
-                &data.runtime_arg_ty,
-                "Exported functions must take an OCamlRuntime reference (e.g., `rt: &OCamlRuntime` or `rt: &mut OCamlRuntime`) as their first argument.",
+    // The arguments borrow the runtime from this variable
+    match &*data.runtime_arg_pat {
+        Pat::Ident(pattern) if pattern.by_ref.is_none() && pattern.subpat.is_none() => (),
+        Pat::Wild(_) => (),
+        pattern => {
+            return Err(Error::new_spanned(
+                pattern,
+                "The OCaml runtime argument must be an identifier or `_`.",
             ))
         }
+    }
+
+    // Validate OCamlRuntime argument mutability based on noalloc
+    validate_runtime_mutability(data, type_ref.mutability.is_some())
+}
+
+/// Tells if this is `OCamlRuntime`, with any path. If it is another type with the same name, the
+/// compiler reports it when the generated code passes the runtime.
+fn is_runtime_type(ty: &Type) -> bool {
+    match ty {
+        Type::Path(type_path) => {
+            type_path.path.segments.last().is_some_and(|segment| {
+                segment.ident == "OCamlRuntime" && segment.arguments.is_none()
+            })
+        }
+        _ => false,
     }
 }
 
@@ -172,10 +170,28 @@ fn validate_function_properties(data: &ExportedFnData) -> Result<(), Error> {
         ));
     }
 
+    // The declaration of the function in OCaml uses its name
+    if let Some(attr) = data.attrs.iter().find(|attr| is_export_name(attr)) {
+        return Err(Error::new_spanned(
+            attr,
+            "Exported functions always have their own name in OCaml, `export_name` is not supported.",
+        ));
+    }
+
     // Validate ABI
     validate_function_abi(data)?;
 
     Ok(())
+}
+
+/// Tells if this is `#[export_name = "..."]` or `#[unsafe(export_name = "...")]`
+fn is_export_name(attr: &Attribute) -> bool {
+    match &attr.meta {
+        Meta::List(list) if list.path.is_ident("unsafe") => list
+            .parse_args::<Meta>()
+            .is_ok_and(|meta| meta.path().is_ident("export_name")),
+        meta => meta.path().is_ident("export_name"),
+    }
 }
 
 /// Validates the function's ABI
