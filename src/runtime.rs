@@ -119,7 +119,7 @@ impl OCamlRuntime {
         OCamlBlockingSection::new().perform(f)
     }
 
-    /// Returns the OCaml valued to which this GC tracked reference points to.
+    /// Returns the OCaml value to which this GC-tracked reference points.
     pub fn get<'tmp, T>(&'tmp self, reference: OCamlRef<T>) -> OCaml<'tmp, T> {
         OCaml {
             _marker: PhantomData,

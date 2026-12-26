@@ -29,6 +29,16 @@ type single_float_record = { value: float }
 
 type mixed_record = { weight: float; count: int }
 
+(* These ones have the same representation as the type on the right *)
+type user_id = int
+type label = string
+type tags = string list
+type meters = float
+type distance = meters
+type 'a wrapper = 'a
+type transparent_floats = { up: meters; down: distance; left: float wrapper; right: float }
+type transparent_fields = { id: user_id; label: label; tags: tags option }
+
 type 'a generic_record = { first: 'a; second: 'a }
 
 type float_variant =
@@ -95,6 +105,18 @@ let stringify_single_float_record { value } = Printf.sprintf "{ value=%.2f }" va
 let make_mixed_record weight count = { weight; count }
 let stringify_mixed_record { weight; count } =
   Printf.sprintf "{ weight=%.2f; count=%d }" weight count
+
+let make_transparent_fields (id : user_id) (label : label) (tags : tags) =
+  { id; label; tags = Some tags }
+let stringify_transparent_fields { id; label; tags } =
+  Printf.sprintf "{ id=%d; label=%s; tags=%s }" id label
+    (String.concat "," (Option.value tags ~default:[]))
+
+let make_transparent_floats (up : meters) (down : distance) left right =
+  { up; down; left; right }
+let stringify_transparent_floats { up; down; left; right } =
+  Printf.sprintf "{ up=%.2f; down=%.2f; left=%.2f; right=%.2f }" up down left
+    right
 
 let make_generic_float_record first second : float generic_record =
   { first; second }
@@ -182,6 +204,10 @@ let () =
   Callback.register "stringify_single_float_record" stringify_single_float_record;
   Callback.register "make_mixed_record" make_mixed_record;
   Callback.register "stringify_mixed_record" stringify_mixed_record;
+  Callback.register "make_transparent_fields" make_transparent_fields;
+  Callback.register "stringify_transparent_fields" stringify_transparent_fields;
+  Callback.register "make_transparent_floats" make_transparent_floats;
+  Callback.register "stringify_transparent_floats" stringify_transparent_floats;
   Callback.register "make_generic_float_record" make_generic_float_record;
   Callback.register "stringify_generic_float_record" stringify_generic_float_record;
   Callback.register "make_float_variants" make_float_variants;

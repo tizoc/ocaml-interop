@@ -6,3 +6,6 @@ Cargo.lock
 _build
 .vscode
 tmp
+
+# Generated binding files
+*_bindings.ml

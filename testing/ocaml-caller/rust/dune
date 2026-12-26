@@ -1,10 +1,16 @@
 (rule
- (targets libcallable_rust.a dllcallable_rust.so)
+ ; The same build creates the library and the programs that generate the bindings
+ (targets
+  libcallable_rust.a
+  dllcallable_rust.so
+  generated_bindings.ml
+  round_trip_bindings.ml)
  (deps
   (source_tree src)
   dune-Cargo.toml
   ; dune can't see that cargo builds these too
   (source_tree ../../../src)
+  (source_tree ../../../bindgen)
   (source_tree ../../../derive)
   ../../../Cargo.toml)
  (action
@@ -22,10 +28,13 @@
       "cp target/debug/libcallable_rust.so ./dllcallable_rust.so 2> /dev/null || \
        cp target/debug/libcallable_rust.dylib ./dllcallable_rust.so")
     (run cp target/debug/libcallable_rust.a ./libcallable_rust.a)
+    (with-stdout-to generated_bindings.ml (run target/debug/generate_bindings))
+    (with-stdout-to round_trip_bindings.ml (run target/debug/generate_round_trip))
    ))))
 
 (library
  (name callable_rust)
+ (modules)
  ; ocaml-interop uses it to register the threads started by Rust
  (libraries threads.posix)
  (c_library_flags -lc -lm)

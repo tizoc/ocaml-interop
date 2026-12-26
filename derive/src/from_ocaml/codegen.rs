@@ -1,17 +1,17 @@
 // SPDX-License-Identifier: MIT
 
 use proc_macro2::TokenStream;
-use quote::quote;
+use quote::{format_ident, quote};
 use syn::{DeriveInput, Ident};
 
 use crate::common::{
     field_processing::{
-        generate_float_record_check, generate_struct_field_extractions, get_ocaml_type,
-        make_field_var, TypeDirection,
+        generate_struct_field_extractions, get_ocaml_type, make_field_var, TypeDirection,
     },
     format_type,
     parsing::{parse_input, EnumKind, TypeRep, TypeRepData, VariantKind},
     polytag_utils::generate_polytag_hash,
+    representation::{generate_float_record_flag, generate_transparent_check, implement_record},
     validation, OCamlInteropError, Result,
 };
 
@@ -61,6 +61,12 @@ fn generate_error_branch(
     }
 }
 
+/// The variable with the hash of a variant. It can't have just the name of the variant, because it
+/// is common to have a struct with the same one, and variables can't shadow them.
+fn make_hash_var(variant: &crate::common::parsing::VariantRep) -> syn::Ident {
+    format_ident!("hash_of_{}", variant.ident)
+}
+
 /// Generates hash computation setup code for variants
 fn generate_variant_hash_setup(
     variants: &[&crate::common::parsing::VariantRep],
@@ -68,12 +74,12 @@ fn generate_variant_hash_setup(
     variants
         .iter()
         .map(|v| {
-            let variant_ident = &v.ident;
+            let hash_var = make_hash_var(v);
             let tag_str = v.attrs.get_tag().as_ref();
-            let poly_tag = generate_polytag_hash(variant_ident, tag_str);
+            let poly_tag = generate_polytag_hash(&v.ident, tag_str);
             quote! {
                 #[allow(non_snake_case)]
-                let #variant_ident = #poly_tag;
+                let #hash_var = #poly_tag;
             }
         })
         .collect()
@@ -107,7 +113,7 @@ fn generate_variant_constructor(variant: &crate::common::parsing::VariantRep) ->
 fn generate_polymorphic_variant_extraction(
     variant: &crate::common::parsing::VariantRep,
 ) -> TokenStream {
-    let variant_ident = &variant.ident;
+    let hash_var = make_hash_var(variant);
     let fields = &variant.fields;
 
     // A single argument is stored directly in the block of the variant (after the
@@ -135,7 +141,7 @@ fn generate_polymorphic_variant_extraction(
     let constructor = generate_variant_constructor(variant);
 
     quote! {
-        unsafe { v.field::<::ocaml_interop::OCamlInt>(0).raw() } == #variant_ident {
+        unsafe { v.field::<::ocaml_interop::OCamlInt>(0).raw() } == #hash_var {
             #payload_setup
             #(#field_extractions)*
             return #constructor;
@@ -152,7 +158,23 @@ fn codegen_struct_impl(
     let (impl_generics, ty_generics, where_clause) = type_rep.generics.split_for_impl();
     let ocaml_type = &type_rep.ocaml_target_type_ts;
 
-    let float_record_check = generate_float_record_check(fields, TypeDirection::FromOCaml);
+    if type_rep.attrs.is_transparent() {
+        let field = &fields[0];
+        let field_ocaml_type = get_ocaml_type(field, TypeDirection::FromOCaml);
+        let check = generate_transparent_check(type_rep, field, &field_ocaml_type);
+
+        return Ok(quote! {
+            unsafe impl #impl_generics ::ocaml_interop::FromOCaml<#ocaml_type> for #type_ident #ty_generics #where_clause {
+                fn from_ocaml(v: ::ocaml_interop::OCaml<#ocaml_type>) -> Self {
+                    #check
+                    let field: ::ocaml_interop::OCaml<#field_ocaml_type> = unsafe { v.cast() };
+                    Self(field.to_rust())
+                }
+            }
+        });
+    }
+    let items = implement_record(type_rep, fields, TypeDirection::FromOCaml);
+    let float_record_flag = generate_float_record_flag(type_rep, fields);
     let field_processing_quotes = generate_struct_field_extractions(fields, quote! { v });
 
     let struct_constructor = if fields.iter().all(|f| f.ident.is_some()) {
@@ -176,12 +198,14 @@ fn codegen_struct_impl(
         unsafe impl #impl_generics ::ocaml_interop::FromOCaml<#ocaml_type> for #type_ident #ty_generics #where_clause {
             fn from_ocaml(v: ::ocaml_interop::OCaml<#ocaml_type>) -> Self {
                 unsafe {
-                    #float_record_check
+                    #float_record_flag
                     #(#field_processing_quotes)*
                     #struct_constructor
                 }
             }
         }
+
+        #items
     })
 }
 
@@ -198,8 +222,9 @@ fn generate_polymorphic_enum_body(
         .iter()
         .map(|v| {
             let variant_ident = &v.ident;
+            let hash_var = make_hash_var(v);
             quote! {
-                raw_val == #variant_ident {
+                raw_val == #hash_var {
                     return Self::#variant_ident;
                 }
             }
@@ -256,19 +281,23 @@ fn generate_polymorphic_enum_body(
         "Invalid OCaml value",
     ) + ": expected a polymorphic variant";
 
-    let polyvar_check = quote! {
-        v.is_block_sized(2) && v.tag_value() == ::ocaml_interop::internal::tag::TAG_POLYMORPHIC_VARIANT
-    };
+    let payload_branch = (!payload_variants.is_empty()).then(|| {
+        quote! {
+            else if v.is_block_sized(2)
+                && v.tag_value() == ::ocaml_interop::internal::tag::TAG_POLYMORPHIC_VARIANT
+            {
+                #(#payload_variant_setup)*
+                #payload_variant_chain
+                #payload_variant_end
+            }
+        }
+    });
 
     Ok(quote! {
         if v.is_long() {
             #long_value_branch
         }
-        else if #polyvar_check {
-            #(#payload_variant_setup)*
-            #payload_variant_chain
-            #payload_variant_end
-        }
+        #payload_branch
         else {
             panic!(#final_message);
         }

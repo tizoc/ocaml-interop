@@ -1,0 +1,13 @@
+[package]
+name = "ocaml-interop-bindgen"
+version = "0.12.0"
+authors = ["Bruno Deferrari <utizoc@gmail.com>"]
+license = "MIT"
+description = "Generates OCaml declarations for the types and functions exported with ocaml-interop"
+homepage = "https://github.com/tizoc/ocaml-interop"
+repository = "https://github.com/tizoc/ocaml-interop"
+keywords = ["ocaml", "rust", "ffi", "interop", "bindings"]
+edition = "2021"
+
+[dependencies]
+ocaml-interop = { path = "..", version = "0.12.0", default-features = false }

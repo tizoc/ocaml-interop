@@ -48,6 +48,20 @@ external show_6 :
 
 external panic_with : string -> unit = "rust_panic_with_byte" "rust_panic_with"
 
+(* The stubs of these ones are generated without the [bytecode] attribute, because they
+   have primitive arguments *)
+
+external twice_float : (float[@unboxed]) -> (float[@unboxed])
+  = "__ocaml_interop_twice_unboxed_float_byte" "twice_unboxed_float"
+
+external add_floats : (float[@unboxed]) -> (float[@unboxed]) -> (float[@unboxed])
+  = "__ocaml_interop_add_unboxed_floats_noalloc_byte"
+    "add_unboxed_floats_noalloc"
+[@@noalloc]
+
+external return_same : string -> (bool[@untagged]) -> string
+  = "__ocaml_interop_rust_return_same_byte" "rust_return_same"
+
 let test_primitives () =
   Alcotest.(check int) "int" (-42) (twice (-21));
   Alcotest.(check bool) "true" false (negate true);
@@ -69,6 +83,14 @@ let test_bool_results () =
 
 let test_values () =
   Alcotest.(check string) "2 arguments" "foobar" (concat "foo" "bar")
+
+let test_automatic_stubs () =
+  Alcotest.(check (float 0.0)) "1 argument" 5.0 (twice_float 2.5);
+  Alcotest.(check (float 0.0)) "2 arguments" 3.75 (add_floats 1.25 2.5);
+  Alcotest.(check string) "Mixed arguments" "text" (return_same "text" true);
+  Alcotest.(check string)
+    "Mixed arguments" "different"
+    (return_same "text" false)
 
 let test_5_arguments () =
   Alcotest.(check string)
@@ -100,6 +122,7 @@ let () =
           test_case "convert_primitives" `Quick test_primitives;
           test_case "convert_bool_results" `Quick test_bool_results;
           test_case "pass_values" `Quick test_values;
+          test_case "use_automatic_stubs" `Quick test_automatic_stubs;
           test_case "pass_5_arguments" `Quick test_5_arguments;
           test_case "pass_6_arguments" `Quick test_6_arguments;
           test_case "raise_panic" `Quick test_panic;

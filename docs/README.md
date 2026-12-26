@@ -44,19 +44,28 @@ Function Interface (FFI) calls and progressing to more advanced concepts.
   - 6.5 Records
   - 6.6 Variants and Enums
   - 6.7 Polymorphic Variants
-  - 6.8 Bigarrays (Placeholder)
-  - 6.9 Threading Considerations (Placeholder)
+  - 6.8 Opaque Rust Values (`DynBox<T>`)
+  - 6.9 Bigarrays
+  - 6.10 Threading and OCaml 5 Domains
 - [Part 7: Build and Link Instructions](user_guides::part7_build_and_link_instructions)
   - 7.1 OCaml Programs Calling Rust Code
   - 7.2 Rust Programs Calling OCaml Code
+- [Part 8: Binding Generation](user_guides::part8_binding_generation)
+  - 8.1 Overview
+  - 8.2 Describe the Types
+  - 8.3 Choose What to Declare
+  - 8.4 How the Types Are Declared
+  - 8.5 Types That Are Already Defined in OCaml
+  - 8.6 What Is Not Possible
+  - 8.7 Dune Integration
+  - 8.8 Use the Bindings
 
 ### References and Further Reading
 
-- OCaml Manual: [Chapter 20 Interfacing C with OCaml](https://v2.ocaml.org/manual/intfc.html)
+- OCaml Manual: [Chapter 20 Interfacing C with OCaml](https://ocaml.org/manual/latest/intfc.html)
 - [Safely Mixing OCaml and Rust](https://docs.google.com/viewer?a=v&pid=sites&srcid=ZGVmYXVsdGRvbWFpbnxtbHdvcmtzaG9wcGV8Z3g6NDNmNDlmNTcxMDk1YTRmNg)
   paper by Stephen Dolan.
 - [Safely Mixing OCaml and Rust](https://www.youtube.com/watch?v=UXfcENNM_ts) talk by Stephen Dolan.
 - [CAMLroot: revisiting the OCaml FFI](https://arxiv.org/abs/1812.04905).
 - [caml-oxide](https://github.com/stedolan/caml-oxide), the code from that paper.
 - [ocaml-rs](https://github.com/zshipko/ocaml-rs), another OCaml<->Rust FFI library.
-

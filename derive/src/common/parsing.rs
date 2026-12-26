@@ -199,7 +199,16 @@ pub fn parse_input(derive_input: DeriveInput) -> Result<TypeRep> {
             if has_generic_arguments(&target_type) {
                 quote! { #target_type }
             } else {
-                // The parameters are assumed to be those of the Rust type
+                // The parameters are assumed to be those of the Rust type, except the lifetimes: a
+                // type that borrows the data is converted into the same OCaml type as one that
+                // owns it, and `OCaml<T>` needs a `'static` type
+                let mut generics = derive_input.generics.clone();
+                generics.params = generics
+                    .params
+                    .into_iter()
+                    .filter(|param| !matches!(param, syn::GenericParam::Lifetime(_)))
+                    .collect();
+                let ty_generics = generics.split_for_impl().1;
                 quote! { #target_type #ty_generics }
             }
         }

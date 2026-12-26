@@ -37,7 +37,14 @@ fn parse_export_attributes(
             match meta {
                 syn::Meta::NameValue(mnv) => {
                     let bytecode_name = parse_string_literal_attribute(&mnv, "bytecode")?;
-                    bytecode_fn_name_opt = Some(syn::Ident::new(&bytecode_name, mnv.path.span()));
+                    let mut ident = syn::parse_str::<syn::Ident>(&bytecode_name).map_err(|_| {
+                        syn::Error::new_spanned(
+                            &mnv.value,
+                            format!("`{bytecode_name}` is not a valid name for a function"),
+                        )
+                    })?;
+                    ident.set_span(mnv.path.span());
+                    bytecode_fn_name_opt = Some(ident);
                     bytecode_meta_span = Some(mnv.path.span());
                 }
                 _ => {

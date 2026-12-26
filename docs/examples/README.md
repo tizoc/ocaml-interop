@@ -2,6 +2,15 @@
 
 This directory contains various examples demonstrating the use of the `ocaml-interop` library to call Rust code from OCaml and vice-versa.
 
+## Example Index
+
+- `binding_generation/`: generates `generated_bindings.ml` from Rust and uses the generated module in OCaml.
+- `noalloc_primitives/`: uses `[@@noalloc]` with direct primitive mappings.
+- `polymorphic_variants/`: maps Rust enums to OCaml polymorphic variants.
+- `records/`: maps Rust structs to OCaml records.
+- `tuples/`: uses tuple marshalling between Rust and OCaml.
+- `variants/`: maps Rust enums to OCaml variants.
+
 ## Running the Examples
 
 The method for running each example depends on whether it is primarily an OCaml program calling Rust, or a Rust program calling OCaml.

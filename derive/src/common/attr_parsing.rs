@@ -10,6 +10,7 @@ pub struct OCamlAttributes {
     pub as_: Option<String>,
     pub tag: Option<String>,
     pub polymorphic_variant: bool,
+    pub transparent: bool,
 }
 
 impl OCamlAttributes {
@@ -57,8 +58,16 @@ impl OCamlAttributes {
             }
         };
 
+        if attr_str.is_some() {
+            return Err(Self::repeated_attribute(name, &name_value.path));
+        }
         *attr_str = Some(Self::parse_string_attribute(&name, value)?);
         Ok(())
+    }
+
+    fn repeated_attribute(name: String, path: &syn::Path) -> OCamlInteropError {
+        let message = format!("`{name}` is used more than once in #[ocaml(...)]");
+        OCamlInteropError::attribute_error_spanned(Some(name), message, path)
     }
 
     /// Parse all OCaml attributes from a list of attributes
@@ -90,10 +99,9 @@ impl OCamlAttributes {
                             .map(|id| id.to_string())
                             .unwrap_or_else(|| "unknown".to_string());
 
-                        match name.as_str() {
-                            "polymorphic_variant" => {
-                                ocaml_attrs.polymorphic_variant = true;
-                            }
+                        let flag = match name.as_str() {
+                            "polymorphic_variant" => &mut ocaml_attrs.polymorphic_variant,
+                            "transparent" => &mut ocaml_attrs.transparent,
                             _ => {
                                 return Err(OCamlInteropError::attribute_error_spanned(
                                     Some(name),
@@ -101,6 +109,9 @@ impl OCamlAttributes {
                                     &path,
                                 ));
                             }
+                        };
+                        if std::mem::replace(flag, true) {
+                            return Err(Self::repeated_attribute(name, &path));
                         }
                     }
 
@@ -119,14 +130,27 @@ impl OCamlAttributes {
         Ok(ocaml_attrs)
     }
 
-    // Simple accessor methods
-    pub fn get_name(&self) -> &Option<String> {
-        &self.name
+    /// The names of the attributes that are used
+    pub fn names(&self) -> impl Iterator<Item = &'static str> {
+        [
+            ("name", self.name.is_some()),
+            ("as_", self.as_.is_some()),
+            ("tag", self.tag.is_some()),
+            ("polymorphic_variant", self.polymorphic_variant),
+            ("transparent", self.transparent),
+        ]
+        .into_iter()
+        .filter_map(|(name, is_used)| is_used.then_some(name))
     }
+
+    // Simple accessor methods
     pub fn get_tag(&self) -> &Option<String> {
         &self.tag
     }
     pub fn is_polymorphic_variant(&self) -> bool {
         self.polymorphic_variant
+    }
+    pub fn is_transparent(&self) -> bool {
+        self.transparent
     }
 }

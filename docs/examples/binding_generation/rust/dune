@@ -1,0 +1,34 @@
+(rule
+ ; The same build creates the library and the program that generates the bindings
+ (targets libbinding_generation_rust_lib.a dllbinding_generation_rust_lib.so generated_bindings.ml)
+ (deps
+  (source_tree src)
+  dune-Cargo.toml
+  ; dune can't see that cargo builds these too
+  (source_tree ../../../../src)
+  (source_tree ../../../../bindgen)
+  (source_tree ../../../../derive)
+  ../../../../Cargo.toml)
+ (action
+  (no-infer
+   (progn
+    ;; macOS requires these flags because undefined symbols are not allowed by default
+    (run sh -c "
+        if [ \"$(uname -s)\" = \"Darwin\" ]; then
+          export RUSTFLAGS='-C link-args=-Wl,-undefined,dynamic_lookup'
+        fi
+        mv dune-Cargo.toml Cargo.toml
+        cargo build
+      ")
+    (run sh -c
+      "cp target/debug/libbinding_generation_rust_lib.so ./dllbinding_generation_rust_lib.so 2> /dev/null || \
+       cp target/debug/libbinding_generation_rust_lib.dylib ./dllbinding_generation_rust_lib.so")
+    (run cp target/debug/libbinding_generation_rust_lib.a ./libbinding_generation_rust_lib.a)
+    (with-stdout-to generated_bindings.ml (run target/debug/generate_bindings))
+   ))))
+
+(library
+ (name binding_generation_rust_lib)
+ (modules)
+ (foreign_archives binding_generation_rust_lib)
+ (c_library_flags (-lc -lm)))

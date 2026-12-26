@@ -122,3 +122,127 @@ pub struct NoEscapeOfValuesFromExports;
 /// }
 /// ```
 pub struct NoEscapeOfArgumentsFromExports;
+
+// Checks that it is known which types are aliases of `float`, because the records that contain them
+// would have the wrong layout.
+// Must fail with:
+// error[E0277]: `Meters` is `#[ocaml(transparent)]`, so it has to derive `DefaultOCamlMapping` too
+/// ```compile_fail
+/// # use ocaml_interop::*;
+/// #[derive(ToOCaml, FromOCaml)]
+/// #[ocaml(transparent)]
+/// struct Meters(f64);
+/// ```
+pub struct NoUndeclaredTransparentTypes;
+
+// Checks that a transparent type over a float doesn't hide it behind another OCaml type,
+// because the records that contain it would have the wrong layout.
+// Must fail with:
+// error[E0080]: evaluation panicked: the field of this transparent type is a float, so `as_` must be [...]
+/// ```compile_fail
+/// # use ocaml_interop::*;
+/// struct OCamlMeters;
+///
+/// #[derive(ToOCaml)]
+/// #[ocaml(transparent, as_ = "OCamlMeters")]
+/// struct Meters(f64);
+/// ```
+pub struct NoHiddenFloatsInTransparentTypes;
+
+// Checks that a record is only converted to an OCaml type that has the same layout. The fields of a
+// generic type are not declared as `float`, not even when they are floats.
+// Must fail with:
+// error[E0080]: evaluation panicked: this struct doesn't have the same layout as the type in `as_` [...]
+/// ```compile_fail
+/// # use ocaml_interop::*;
+/// #[derive(ToOCaml)]
+/// struct Point<T: ToOCaml<T::OCamlType> + DefaultOCamlMapping> {
+///     x: T,
+///     y: T,
+/// }
+///
+/// #[derive(ToOCaml)]
+/// #[ocaml(as_ = "Point<f64>")]
+/// struct PointRef<'a> {
+///     x: &'a f64,
+///     y: &'a f64,
+/// }
+/// ```
+///
+/// OCaml sees through the transparent types:
+///
+/// ```compile_fail
+/// # use ocaml_interop::*;
+/// #[derive(ToOCaml)]
+/// struct Point<T: ToOCaml<T::OCamlType> + DefaultOCamlMapping> {
+///     x: T,
+///     y: T,
+/// }
+///
+/// #[derive(ToOCaml, DefaultOCamlMapping)]
+/// #[ocaml(transparent)]
+/// struct FloatPoint(#[ocaml(as_ = "Point<f64>")] Point<f64>);
+///
+/// #[derive(ToOCaml)]
+/// #[ocaml(as_ = "FloatPoint")]
+/// struct FloatPointRef<'a> {
+///     x: &'a f64,
+///     y: &'a f64,
+/// }
+/// ```
+///
+/// ```compile_fail
+/// # use ocaml_interop::*;
+/// #[derive(ToOCaml)]
+/// struct FloatPoint {
+///     x: f64,
+///     y: f64,
+/// }
+///
+/// #[derive(ToOCaml, DefaultOCamlMapping)]
+/// #[ocaml(transparent)]
+/// struct Boxed<T: ToOCaml<T> + 'static>(#[ocaml(as_ = "T")] T);
+///
+/// #[derive(ToOCaml)]
+/// #[ocaml(as_ = "Boxed<FloatPoint>")]
+/// struct NamedPoint {
+///     name: String,
+///     x: f64,
+/// }
+/// ```
+///
+/// ```compile_fail
+/// # use ocaml_interop::*;
+/// type FloatPair = (OCamlFloat, OCamlFloat);
+///
+/// #[derive(ToOCaml)]
+/// #[ocaml(as_ = "FloatPair")]
+/// struct FloatPoint {
+///     x: f64,
+///     y: f64,
+/// }
+/// ```
+pub struct NoDifferentLayoutsForTheSameType;
+
+// The same, but for the field of a transparent type.
+// Must fail with:
+// error[E0080]: evaluation panicked: the field of this transparent type doesn't have the same layout [...]
+/// ```compile_fail
+/// # use ocaml_interop::*;
+/// #[derive(ToOCaml)]
+/// struct Point<T: ToOCaml<T::OCamlType> + DefaultOCamlMapping> {
+///     x: T,
+///     y: T,
+/// }
+///
+/// #[derive(ToOCaml)]
+/// struct FloatPoint {
+///     x: f64,
+///     y: f64,
+/// }
+///
+/// #[derive(ToOCaml)]
+/// #[ocaml(transparent, as_ = "FloatPoint")]
+/// struct SamePoint(#[ocaml(as_ = "Point<f64>")] Point<f64>);
+/// ```
+pub struct NoDifferentLayoutsInTransparentTypes;

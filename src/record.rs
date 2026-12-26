@@ -7,7 +7,7 @@
 //! as `float`, the record is a flat block of unboxed doubles (tagged with
 //! `Double_array_tag`) instead of a regular block of values. The generated code
 //! can only know the OCaml type of a field as a Rust type, so the choice between
-//! both layouts is made here, through [`FieldType::IS_FLOAT`].
+//! both layouts is made here, through [`RepresentationOf`].
 
 use core::marker::PhantomData;
 
@@ -17,31 +17,243 @@ use ocaml_sys::{
 };
 
 use crate::{
+    describe::RecordLayout,
     mlvalues::{tag, OCamlFloat, RawOCaml},
-    BoxRoot, OCaml, OCamlRuntime,
+    BoxRoot, DefaultOCamlMapping, OCaml, OCamlRuntime,
 };
 
 extern "C" {
     fn caml_alloc_shr_noexc(wosize: ocaml_sys::Size, tag: ocaml_sys::Tag) -> RawOCaml;
 }
 
-/// Tells at compile time if `T`, the OCaml type of a record field, is `float`.
+/// Tells at compile time what is known about the representation of `T`, an OCaml type.
 ///
-/// `FieldType::<OCamlFloat>::IS_FLOAT` resolves to the inherent constant, and
-/// any other type to the one provided by [`NonFloatFieldType`]. A generic
-/// parameter resolves to the latter even if it is instantiated to `OCamlFloat`,
-/// which matches OCaml: a field of type `'a` is boxed in `float t` too.
-pub struct FieldType<T>(PhantomData<T>);
+/// The constants resolve to the inherent ones if the type implements [`KnownRepresentation`], and
+/// to the ones of [`UnknownRepresentation`] otherwise. That is also the case of a generic
+/// parameter, even if it is instantiated to `OCamlFloat`, which matches OCaml: a field of type
+/// `'a` is boxed in `float t` too.
+pub struct RepresentationOf<T>(PhantomData<T>);
 
-impl FieldType<OCamlFloat> {
-    pub const IS_FLOAT: bool = true;
+impl<T: KnownRepresentation> RepresentationOf<T> {
+    pub const OCAML_INTEROP_IS_FLOAT: bool = T::IS_FLOAT;
+    pub const OCAML_INTEROP_IS_FLOAT_RECORD: Option<bool> = T::IS_FLOAT_RECORD;
 }
 
-pub trait NonFloatFieldType {
+pub trait UnknownRepresentation {
+    const OCAML_INTEROP_IS_FLOAT: bool = false;
+    const OCAML_INTEROP_IS_FLOAT_RECORD: Option<bool> = None;
+}
+
+impl<T> UnknownRepresentation for RepresentationOf<T> {}
+
+/// Implemented by `#[derive(DefaultOCamlMapping)]`, because the layout of the records depends on it.
+/// The `#[ocaml(transparent)]` types are aliases in OCaml, so they are the same as the type of their
+/// field.
+pub trait KnownRepresentation {
+    /// If it is `float`. An alias of `float` is a `float` in a record.
     const IS_FLOAT: bool = false;
+
+    /// If it is a record in which all the fields are of type `float`, when it is known.
+    const IS_FLOAT_RECORD: Option<bool>;
 }
 
-impl<T> NonFloatFieldType for FieldType<T> {}
+impl KnownRepresentation for OCamlFloat {
+    const IS_FLOAT: bool = true;
+    const IS_FLOAT_RECORD: Option<bool> = Some(false);
+}
+
+/// If the OCaml type is `float`
+#[doc(hidden)]
+#[macro_export]
+macro_rules! ocaml_interop_is_float {
+    ($ty:ty) => {{
+        #[allow(unused_imports)]
+        use $crate::internal::UnknownRepresentation as _;
+        $crate::internal::RepresentationOf::<$ty>::OCAML_INTEROP_IS_FLOAT
+    }};
+}
+
+/// The conversions of a `#[ocaml(transparent)]` type need this, because the records that contain it
+/// would have the wrong layout if it was not known that it is an alias.
+#[diagnostic::on_unimplemented(
+    message = "`{Self}` is `#[ocaml(transparent)]`, so it has to derive `DefaultOCamlMapping` too",
+    label = "derive `DefaultOCamlMapping` for this type"
+)]
+pub trait DeclaredAlias {}
+
+pub const fn check_alias<T: DeclaredAlias>() {}
+
+macro_rules! tuple_representation {
+    ($($t:ident)+) => {
+        impl<$($t),+> KnownRepresentation for ($($t),+) {
+            const IS_FLOAT_RECORD: Option<bool> = Some(false);
+        }
+    };
+}
+
+tuple_representation!(T1 T2);
+tuple_representation!(T1 T2 T3);
+tuple_representation!(T1 T2 T3 T4);
+tuple_representation!(T1 T2 T3 T4 T5);
+tuple_representation!(T1 T2 T3 T4 T5 T6);
+tuple_representation!(T1 T2 T3 T4 T5 T6 T7);
+tuple_representation!(T1 T2 T3 T4 T5 T6 T7 T8);
+tuple_representation!(T1 T2 T3 T4 T5 T6 T7 T8 T9);
+tuple_representation!(T1 T2 T3 T4 T5 T6 T7 T8 T9 T10);
+
+/// The OCaml type of the field of a generic `#[ocaml(transparent)]` type, that has the type
+/// parameters `P`.
+///
+/// It is used in the constraints of [`KnownRepresentation`] for those types. A constraint that is
+/// false and doesn't depend on any parameter is an error, and the type of the field could be one
+/// like that.
+pub struct GenericFieldType<T, P>(PhantomData<(T, P)>);
+
+impl<T: KnownRepresentation, P> KnownRepresentation for GenericFieldType<T, P> {
+    const IS_FLOAT: bool = T::IS_FLOAT;
+    const IS_FLOAT_RECORD: Option<bool> = T::IS_FLOAT_RECORD;
+}
+
+/// The same as [`GenericFieldType`], but for the Rust type of the field. There could be no constraint
+/// in the transparent type that says that it has an OCaml type.
+pub struct GenericRustFieldType<T, P>(PhantomData<(T, P)>);
+
+impl<T, P> KnownRepresentation for GenericRustFieldType<T, P>
+where
+    T: DefaultOCamlMapping,
+    T::OCamlType: KnownRepresentation,
+{
+    const IS_FLOAT: bool = <T::OCamlType as KnownRepresentation>::IS_FLOAT;
+    const IS_FLOAT_RECORD: Option<bool> = <T::OCamlType as KnownRepresentation>::IS_FLOAT_RECORD;
+}
+
+/// The layout that a derive macro uses for a record. It is only for the checks, and each macro says its
+/// own, so it is known even if the type doesn't derive `DefaultOCamlMapping`.
+pub struct RecordOf<T, D>(PhantomData<(T, D)>);
+
+impl<T: KnownRecord<D>, D> RecordOf<T, D> {
+    pub const OCAML_INTEROP_IS_FLOAT_RECORD: Option<bool> = Some(T::IS_FLOAT_RECORD);
+}
+
+pub trait UnknownRecord {
+    const OCAML_INTEROP_IS_FLOAT_RECORD: Option<bool> = None;
+}
+
+impl<T, D> UnknownRecord for RecordOf<T, D> {}
+
+pub trait KnownRecord<D> {
+    const IS_FLOAT_RECORD: bool;
+}
+
+impl<T: KnownRecord<D>, P, D> KnownRecord<D> for GenericFieldType<T, P> {
+    const IS_FLOAT_RECORD: bool = T::IS_FLOAT_RECORD;
+}
+
+impl<T, P, D> KnownRecord<D> for GenericRustFieldType<T, P>
+where
+    T: DefaultOCamlMapping,
+    T::OCamlType: KnownRecord<D>,
+{
+    const IS_FLOAT_RECORD: bool = <T::OCamlType as KnownRecord<D>>::IS_FLOAT_RECORD;
+}
+
+/// What the derive macros know about the layout of an OCaml type
+#[doc(hidden)]
+#[macro_export]
+macro_rules! ocaml_interop_known_record {
+    ($ty:ty) => {{
+        #[allow(unused_imports)]
+        use $crate::internal::{UnknownRecord as _, UnknownRepresentation as _};
+        [
+            $crate::internal::RepresentationOf::<$ty>::OCAML_INTEROP_IS_FLOAT_RECORD,
+            $crate::internal::RecordOf::<$ty, $crate::internal::direction::ToOCaml>::OCAML_INTEROP_IS_FLOAT_RECORD,
+            $crate::internal::RecordOf::<$ty, $crate::internal::direction::FromOCaml>::OCAML_INTEROP_IS_FLOAT_RECORD,
+            $crate::internal::RecordOf::<$ty, $crate::internal::direction::OCamlDescriber>::OCAML_INTEROP_IS_FLOAT_RECORD,
+        ]
+    }};
+}
+
+type KnownFloatRecord = [Option<bool>; 4];
+
+/// What is known about the field of a `#[ocaml(transparent)]` type is also known about the type.
+pub const fn first_known(is_float_record: KnownFloatRecord) -> Option<bool> {
+    let mut i = 0;
+    while i < is_float_record.len() {
+        if is_float_record[i].is_some() {
+            return is_float_record[i];
+        }
+        i += 1;
+    }
+    None
+}
+
+const fn have_same_layout(is_float_record: bool, as_type: KnownFloatRecord) -> bool {
+    match first_known(as_type) {
+        Some(is_float_record_in_ocaml) => is_float_record == is_float_record_in_ocaml,
+        None => true,
+    }
+}
+
+pub const fn check_struct(is_float_record: bool, as_type: KnownFloatRecord) {
+    assert!(
+        have_same_layout(is_float_record, as_type),
+        "this struct doesn't have the same layout as the type in `as_`. OCaml has another one for the \
+         records in which all the fields are declared as `float`, and only one of these types is like \
+         that. If the type in `as_` is generic, or an alias of a generic one, its fields are not \
+         declared as `float` even when they are floats, so this struct has to be generic too. If it is \
+         a tuple, this has to be a tuple struct"
+    );
+}
+
+/// `depends_on_instance` is true if it is not known here if the field is a float or not.
+pub const fn check_transparent(
+    is_float: bool,
+    depends_on_instance: bool,
+    is_float_as_type: bool,
+    is_float_record: KnownFloatRecord,
+    is_float_record_as_type: KnownFloatRecord,
+) {
+    assert!(
+        is_float_as_type || !is_float,
+        "the field of this transparent type is a float, so `as_` must be a type that is a float too, \
+         like `OCamlFloat`"
+    );
+    assert!(
+        is_float || !is_float_as_type || depends_on_instance,
+        "the type in `as_` is a float, but the field of this transparent type is not"
+    );
+    if let Some(is_float_record) = first_known(is_float_record) {
+        assert!(
+            have_same_layout(is_float_record, is_float_record_as_type),
+            "the field of this transparent type doesn't have the same layout as the type in `as_`. OCaml \
+             has another one for the records in which all the fields are declared as `float`, and only \
+             one of these types is like that"
+        );
+    }
+}
+
+/// The layouts that the derive macros use for a record, without repeating them.
+pub fn record_layouts(is_float_record: KnownFloatRecord) -> Vec<RecordLayout> {
+    let mut layouts = Vec::new();
+    for is_float_record in is_float_record.into_iter().flatten() {
+        let layout = match is_float_record {
+            true => RecordLayout::Floats,
+            false => RecordLayout::Values,
+        };
+        if !layouts.contains(&layout) {
+            layouts.push(layout);
+        }
+    }
+    layouts
+}
+
+/// The derive macro that implements [`KnownRecord`].
+pub mod direction {
+    pub struct ToOCaml;
+    pub struct FromOCaml;
+    /// The layout of the description, because the conversions could be implemented by hand
+    pub struct OCamlDescriber;
+}
 
 /// Allocates a record with `size` fields.
 ///

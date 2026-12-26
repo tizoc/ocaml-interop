@@ -1,6 +1,6 @@
 (executables
  (names ocaml_rust_caller)
- (modules ocaml_rust_caller)
+ (modules ocaml_rust_caller generated_bindings)
  (libraries alcotest base callable_rust threads.posix))
 
 ; Runs both as native code and as bytecode
@@ -11,6 +11,23 @@
  (modes byte exe)
  (libraries alcotest callable_rust threads.posix))
 
+; The generated code must be valid with all the warnings enabled, except the ones about
+; fragile matches (4), missing interfaces (70) and declarations that are never used (32-39, 60, 69)
+
+(executables
+ (names round_trip)
+ (modules round_trip round_trip_bindings)
+ (modes byte exe)
+ (flags
+  (:standard -w +a-4-32..39-40..42-44-45-60-69-70 -warn-error +a))
+ (libraries alcotest base callable_rust threads.posix))
+
+(rule
+ (copy rust/generated_bindings.ml generated_bindings.ml))
+
+(rule
+ (copy rust/round_trip_bindings.ml round_trip_bindings.ml))
+
 (rule
  (alias runtest)
  (action
@@ -20,6 +37,20 @@
  (alias runtest)
  (action
   (run ./bytecode_stubs.exe)))
+
+(rule
+ (alias runtest)
+ (action
+  (run ./round_trip.exe)))
+
+(rule
+ (alias runtest)
+ (deps rust/dllcallable_rust.so)
+ (action
+  (setenv
+   CAML_LD_LIBRARY_PATH
+   "rust:%{env:CAML_LD_LIBRARY_PATH=}"
+   (run ./round_trip.bc))))
 
 (rule
  (alias runtest)

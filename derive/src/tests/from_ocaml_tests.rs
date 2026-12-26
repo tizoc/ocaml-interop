@@ -4,6 +4,7 @@
 mod tests {
     use crate::common::parsing::{parse_input, EnumKind, VariantKind};
     use crate::from_ocaml::codegen::expand_from_ocaml;
+    use crate::tests::expected::{are_floats, float_record_flag};
     use pretty_assertions::assert_eq;
     use quote::quote;
     use syn::parse_quote;
@@ -150,16 +151,16 @@ mod tests {
             }
         };
 
+        let are_floats = are_floats(&[
+            quote! { <f64 as :: ocaml_interop :: DefaultOCamlMapping>::OCamlType },
+            quote! { <f64 as :: ocaml_interop :: DefaultOCamlMapping>::OCamlType },
+        ]);
+        let float_record_flag = float_record_flag(&are_floats);
         let expected = quote! {
             unsafe impl :: ocaml_interop :: FromOCaml < Point > for Point {
                 fn from_ocaml(v: :: ocaml_interop :: OCaml < Point >) -> Self {
                     unsafe {
-                        let is_float_record = {
-                            #[allow(unused_imports)]
-                            use ::ocaml_interop::internal::NonFloatFieldType as _;
-                            ::ocaml_interop::internal::FieldType::< <f64 as :: ocaml_interop :: DefaultOCamlMapping>::OCamlType >::IS_FLOAT &&
-                                ::ocaml_interop::internal::FieldType::< <f64 as :: ocaml_interop :: DefaultOCamlMapping>::OCamlType >::IS_FLOAT
-                        };
+                        #float_record_flag
                         let rust_field_0 = if is_float_record {
                             ::ocaml_interop::internal::float_record_field(v, 0)
                         } else {
@@ -176,6 +177,10 @@ mod tests {
                         }
                     }
                 }
+            }
+
+            impl ::ocaml_interop::internal::KnownRecord<::ocaml_interop::internal::direction::FromOCaml> for Point {
+                const IS_FLOAT_RECORD: bool = #are_floats;
             }
         };
 
@@ -199,6 +204,31 @@ mod tests {
                     }
                 }
             }
+
+            impl ::ocaml_interop::internal::KnownRecord<::ocaml_interop::internal::direction::FromOCaml> for Pair {
+                const IS_FLOAT_RECORD: bool = false;
+            }
+        };
+
+        let actual = expand_from_ocaml(input).unwrap();
+        assert_eq!(actual.to_string(), expected.to_string());
+    }
+
+    #[test]
+    fn test_transparent_tuple_struct_full_expansion() {
+        let input = parse_quote! {
+            #[ocaml(transparent)]
+            struct UserId(#[ocaml(as_ = "OCamlInt")] i32);
+        };
+
+        let expected = quote! {
+            unsafe impl ::ocaml_interop::FromOCaml<UserId> for UserId {
+                fn from_ocaml(v: ::ocaml_interop::OCaml<UserId>) -> Self {
+                    ::ocaml_interop::internal::check_alias::<Self>();
+                    let field: ::ocaml_interop::OCaml<OCamlInt> = unsafe { v.cast() };
+                    Self(field.to_rust())
+                }
+            }
         };
 
         let actual = expand_from_ocaml(input).unwrap();
@@ -215,16 +245,16 @@ mod tests {
             }
         };
 
+        let are_floats = are_floats(&[
+            quote! { OCamlInt },
+            quote! { <String as ::ocaml_interop::DefaultOCamlMapping>::OCamlType },
+        ]);
+        let float_record_flag = float_record_flag(&are_floats);
         let expected = quote! {
             unsafe impl ::ocaml_interop :: FromOCaml<CustomType> for CustomType {
                 fn from_ocaml(v: ::ocaml_interop::OCaml<CustomType>) -> Self {
                     unsafe {
-                        let is_float_record = {
-                            #[allow(unused_imports)]
-                            use ::ocaml_interop::internal::NonFloatFieldType as _;
-                            ::ocaml_interop::internal::FieldType::<OCamlInt>::IS_FLOAT &&
-                                ::ocaml_interop::internal::FieldType::< <String as ::ocaml_interop::DefaultOCamlMapping>::OCamlType >::IS_FLOAT
-                        };
+                        #float_record_flag
                         let rust_field_0 = if is_float_record {
                             ::ocaml_interop::internal::boxed_float_record_field::<_, OCamlInt>(v, 0).to_rust()
                         } else {
@@ -241,6 +271,10 @@ mod tests {
                         }
                     }
                 }
+            }
+
+            impl ::ocaml_interop::internal::KnownRecord<::ocaml_interop::internal::direction::FromOCaml> for CustomType {
+                const IS_FLOAT_RECORD: bool = #are_floats;
             }
         };
 
@@ -350,7 +384,7 @@ mod tests {
                     if v.is_long() {
                         // Compute hashes for unit variants
                         #[allow(non_snake_case)]
-                        let RotateLeft = {
+                        let hash_of_RotateLeft = {
                             static mut TAG_HASH: ::ocaml_interop::RawOCaml = 0;
                             static INIT_TAG_HASH: ::std::sync::Once = ::std::sync::Once::new();
                             unsafe {
@@ -362,7 +396,7 @@ mod tests {
                         };
 
                         #[allow(non_snake_case)]
-                        let RotateRight = {
+                        let hash_of_RotateRight = {
                             static mut TAG_HASH: ::ocaml_interop::RawOCaml = 0;
                             static INIT_TAG_HASH: ::std::sync::Once = ::std::sync::Once::new();
                             unsafe {
@@ -375,9 +409,9 @@ mod tests {
 
                         // Compare with raw value
                         let raw_val = unsafe { v.raw() };
-                        if raw_val == RotateLeft {
+                        if raw_val == hash_of_RotateLeft {
                             return Self::RotateLeft;
-                        } else if raw_val == RotateRight {
+                        } else if raw_val == hash_of_RotateRight {
                             return Self::RotateRight;
                         } else {
                             panic!("Unknown unit polymorphic variant when converting OCaml<Movement> to Movement");
@@ -387,7 +421,7 @@ mod tests {
                     else if v.is_block_sized(2) && v.tag_value() == ::ocaml_interop::internal::tag::TAG_POLYMORPHIC_VARIANT {
                         // Compute hash for block variant
                         #[allow(non_snake_case)]
-                        let Step = {
+                        let hash_of_Step = {
                             static mut TAG_HASH: ::ocaml_interop::RawOCaml = 0;
                             static INIT_TAG_HASH: ::std::sync::Once = ::std::sync::Once::new();
                             unsafe {
@@ -398,7 +432,7 @@ mod tests {
                             }
                         };
                         #[allow(non_snake_case)]
-                        let SaveLogMessage = {
+                        let hash_of_SaveLogMessage = {
                             static mut TAG_HASH: ::ocaml_interop::RawOCaml = 0;
                             static INIT_TAG_HASH: ::std::sync::Once = ::std::sync::Once::new();
                             unsafe {
@@ -410,10 +444,10 @@ mod tests {
                         };
 
                         // Compare tag field with expected hash
-                        if unsafe { v.field::<::ocaml_interop::OCamlInt>(0).raw() } == Step {
+                        if unsafe { v.field::<::ocaml_interop::OCamlInt>(0).raw() } == hash_of_Step {
                             let field0 = unsafe { v.field::<OCamlInt>(1).to_rust() };
                             return Self::Step { count: field0 };
-                        } else if unsafe { v.field::<::ocaml_interop::OCamlInt>(0).raw() } == SaveLogMessage {
+                        } else if unsafe { v.field::<::ocaml_interop::OCamlInt>(0).raw() } == hash_of_SaveLogMessage {
                             let payload = unsafe { v.field::<()>(1) };
                             let field0 = unsafe { payload.field::< <String as ::ocaml_interop::DefaultOCamlMapping>::OCamlType >(0).to_rust() };
                             let field1 = unsafe { payload.field::< <String as ::ocaml_interop::DefaultOCamlMapping>::OCamlType >(1).to_rust() };
@@ -481,16 +515,16 @@ mod tests {
             }
         };
 
+        let are_floats = are_floats(&[
+            quote! { <&'a str as ::ocaml_interop::DefaultOCamlMapping>::OCamlType },
+            quote! { <i32 as ::ocaml_interop::DefaultOCamlMapping>::OCamlType },
+        ]);
+        let float_record_flag = float_record_flag(&are_floats);
         let expected = quote! {
             unsafe impl<'a> ::ocaml_interop::FromOCaml<Reference<'a> > for Reference<'a> {
                 fn from_ocaml(v: ::ocaml_interop::OCaml<Reference<'a> >) -> Self {
                     unsafe {
-                        let is_float_record = {
-                            #[allow(unused_imports)]
-                            use ::ocaml_interop::internal::NonFloatFieldType as _;
-                            ::ocaml_interop::internal::FieldType::< <&'a str as ::ocaml_interop::DefaultOCamlMapping>::OCamlType >::IS_FLOAT &&
-                                ::ocaml_interop::internal::FieldType::< <i32 as ::ocaml_interop::DefaultOCamlMapping>::OCamlType >::IS_FLOAT
-                        };
+                        #float_record_flag
                         let rust_field_0 = if is_float_record {
                             ::ocaml_interop::internal::boxed_float_record_field::<_, <&'a str as ::ocaml_interop::DefaultOCamlMapping>::OCamlType >(v, 0).to_rust()
                         } else {
@@ -507,6 +541,10 @@ mod tests {
                         }
                     }
                 }
+            }
+
+            impl<'a> ::ocaml_interop::internal::KnownRecord<::ocaml_interop::internal::direction::FromOCaml> for Reference<'a> {
+                const IS_FLOAT_RECORD: bool = #are_floats;
             }
         };
 
@@ -527,6 +565,11 @@ mod tests {
             }
         };
 
+        let are_floats = are_floats(&[
+            quote! { <T as ::ocaml_interop::DefaultOCamlMapping>::OCamlType },
+            quote! { <U as ::ocaml_interop::DefaultOCamlMapping>::OCamlType },
+        ]);
+        let float_record_flag = float_record_flag(&are_floats);
         let expected = quote! {
             unsafe impl<T, U> ::ocaml_interop::FromOCaml<GenericData<T, U> > for GenericData<T, U>
             where
@@ -535,12 +578,7 @@ mod tests {
             {
                 fn from_ocaml(v: ::ocaml_interop::OCaml<GenericData<T, U> >) -> Self {
                     unsafe {
-                        let is_float_record = {
-                            #[allow(unused_imports)]
-                            use ::ocaml_interop::internal::NonFloatFieldType as _;
-                            ::ocaml_interop::internal::FieldType::< <T as ::ocaml_interop::DefaultOCamlMapping>::OCamlType >::IS_FLOAT &&
-                                ::ocaml_interop::internal::FieldType::< <U as ::ocaml_interop::DefaultOCamlMapping>::OCamlType >::IS_FLOAT
-                        };
+                        #float_record_flag
                         let rust_field_0 = if is_float_record {
                             ::ocaml_interop::internal::boxed_float_record_field::<_, <T as ::ocaml_interop::DefaultOCamlMapping>::OCamlType >(v, 0).to_rust()
                         } else {
@@ -558,6 +596,14 @@ mod tests {
                     }
                 }
             }
+
+            impl<T, U> ::ocaml_interop::internal::KnownRecord<::ocaml_interop::internal::direction::FromOCaml> for GenericData<T, U>
+            where
+                T: Clone + Default,
+                U: AsRef<str> + 'static
+            {
+                const IS_FLOAT_RECORD: bool = #are_floats;
+            }
         };
 
         let actual = expand_from_ocaml(input).unwrap();
@@ -573,16 +619,16 @@ mod tests {
             }
         };
 
+        let are_floats = are_floats(&[
+            quote! { <Vec<Option<T> > as ::ocaml_interop::DefaultOCamlMapping>::OCamlType },
+            quote! { <usize as ::ocaml_interop::DefaultOCamlMapping>::OCamlType },
+        ]);
+        let float_record_flag = float_record_flag(&are_floats);
         let expected = quote! {
             unsafe impl<T> ::ocaml_interop::FromOCaml<Container<T> > for Container<T> {
                 fn from_ocaml(v: ::ocaml_interop::OCaml<Container<T> >) -> Self {
                     unsafe {
-                        let is_float_record = {
-                            #[allow(unused_imports)]
-                            use ::ocaml_interop::internal::NonFloatFieldType as _;
-                            ::ocaml_interop::internal::FieldType::< <Vec<Option<T> > as ::ocaml_interop::DefaultOCamlMapping>::OCamlType >::IS_FLOAT &&
-                                ::ocaml_interop::internal::FieldType::< <usize as ::ocaml_interop::DefaultOCamlMapping>::OCamlType >::IS_FLOAT
-                        };
+                        #float_record_flag
                         let rust_field_0 = if is_float_record {
                             ::ocaml_interop::internal::boxed_float_record_field::<_, <Vec<Option<T> > as ::ocaml_interop::DefaultOCamlMapping>::OCamlType >(v, 0).to_rust()
                         } else {
@@ -599,6 +645,10 @@ mod tests {
                         }
                     }
                 }
+            }
+
+            impl<T> ::ocaml_interop::internal::KnownRecord<::ocaml_interop::internal::direction::FromOCaml> for Container<T> {
+                const IS_FLOAT_RECORD: bool = #are_floats;
             }
         };
 
@@ -627,7 +677,7 @@ mod tests {
                     else if v.is_block_sized(2) && v.tag_value() == ::ocaml_interop::internal::tag::TAG_POLYMORPHIC_VARIANT {
                         // Compute hash for block variant
                         #[allow(non_snake_case)]
-                        let Ok = {
+                        let hash_of_Ok = {
                             static mut TAG_HASH: ::ocaml_interop::RawOCaml = 0;
                             static INIT_TAG_HASH: ::std::sync::Once = ::std::sync::Once::new();
                             unsafe {
@@ -638,7 +688,7 @@ mod tests {
                             }
                         };
                         #[allow(non_snake_case)]
-                        let Err = {
+                        let hash_of_Err = {
                             static mut TAG_HASH: ::ocaml_interop::RawOCaml = 0;
                             static INIT_TAG_HASH: ::std::sync::Once = ::std::sync::Once::new();
                             unsafe {
@@ -650,10 +700,10 @@ mod tests {
                         };
 
                         // Compare tag field with expected hash
-                        if unsafe { v.field::<::ocaml_interop::OCamlInt>(0).raw() } == Ok {
+                        if unsafe { v.field::<::ocaml_interop::OCamlInt>(0).raw() } == hash_of_Ok {
                             let field0 = unsafe { v.field::< <T as ::ocaml_interop::DefaultOCamlMapping>::OCamlType >(1).to_rust() };
                             return Self::Ok(field0);
-                        } else if unsafe { v.field::<::ocaml_interop::OCamlInt>(0).raw() } == Err {
+                        } else if unsafe { v.field::<::ocaml_interop::OCamlInt>(0).raw() } == hash_of_Err {
                             let field0 = unsafe { v.field::< <E as ::ocaml_interop::DefaultOCamlMapping>::OCamlType >(1).to_rust() };
                             return Self::Err(field0);
                         } else {
@@ -694,7 +744,7 @@ mod tests {
                     else if v.is_block_sized(2) && v.tag_value() == ::ocaml_interop::internal::tag::TAG_POLYMORPHIC_VARIANT {
                         // Compute hash for block variant
                         #[allow(non_snake_case)]
-                        let Success = {
+                        let hash_of_Success = {
                             static mut TAG_HASH: ::ocaml_interop::RawOCaml = 0;
                             static INIT_TAG_HASH: ::std::sync::Once = ::std::sync::Once::new();
                             unsafe {
@@ -705,7 +755,7 @@ mod tests {
                             }
                         };
                         #[allow(non_snake_case)]
-                        let Error = {
+                        let hash_of_Error = {
                             static mut TAG_HASH: ::ocaml_interop::RawOCaml = 0;
                             static INIT_TAG_HASH: ::std::sync::Once = ::std::sync::Once::new();
                             unsafe {
@@ -717,10 +767,10 @@ mod tests {
                         };
 
                         // Compare tag field with expected hash
-                        if unsafe { v.field::<::ocaml_interop::OCamlInt>(0).raw() } == Success {
+                        if unsafe { v.field::<::ocaml_interop::OCamlInt>(0).raw() } == hash_of_Success {
                             let field0 = unsafe { v.field::< <String as ::ocaml_interop::DefaultOCamlMapping>::OCamlType >(1).to_rust() };
                             return Self::Success(field0);
-                        } else if unsafe { v.field::<::ocaml_interop::OCamlInt>(0).raw() } == Error {
+                        } else if unsafe { v.field::<::ocaml_interop::OCamlInt>(0).raw() } == hash_of_Error {
                             let field0 = unsafe { v.field::< <String as ::ocaml_interop::DefaultOCamlMapping>::OCamlType >(1).to_rust() };
                             return Self::Error { message: field0 };
                         } else {

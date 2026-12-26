@@ -18,10 +18,20 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Derive macros for automatic trait implementation**: New derive macros in the `ocaml-interop-derive` crate:
     * `#[derive(ToOCaml)]` - Automatically generates `ToOCaml` trait implementations for structs and enums.
     * `#[derive(FromOCaml)]` - Automatically generates `FromOCaml` trait implementations for structs and enums.
-    * `#[derive(OCamlDescriber)]` - Automatically generates `OCamlDescriber` trait implementations for type name description.
+    * `#[derive(OCamlDescriber)]` - Automatically generates `OCamlDescriber` trait implementations, that describe
+      the OCaml type.
+    * `#[derive(DefaultOCamlMapping)]` - Makes it possible to use the type in the fields of others without an
+      `#[ocaml(as_ = "...")]` attribute.
 - **Default type mappings**: `DefaultOCamlMapping` trait for automatic type inference in derive macros.
+- The lifetimes of a type are not added to the one in its `#[ocaml(as_ = "...")]` attribute, and they can have any name.
+  Then a type that borrows its data can be converted to the same OCaml type as the one that owns it.
+- **Binding generation**: The new `ocaml-interop-bindgen` crate generates the OCaml declarations of the types and of the
+  functions exported with `#[ocaml_interop::export]`. See Part 8 of the guide.
+- Functions exported with `#[ocaml_interop::export]` that need a bytecode stub get one automatically. The `bytecode`
+  attribute is only necessary to choose its name.
 - **Flexible function parameters**: OCaml functions can now accept both `OCamlRef` arguments and convertible Rust values.
 - Tuples of 10 elements can be converted from OCaml. Before, they could only be converted to OCaml.
+- `DuneBuilder::with_lock_timeout` sets how long to wait while another Dune process uses the same build directory.
 
 ### Changed
 
@@ -68,6 +78,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `DuneBuilder` uses the same root directory as Dune. It didn't find a `dune-project` file that was in the
   directory of the OCaml sources, and it ignored `dune-workspace` files.
 - `DuneBuilder::with_profile` looked for the results of the build in a directory that doesn't exist.
+- `DuneBuilder::build` waits, up to 5 minutes by default, if another Dune process has locked the build directory.
+  Before, it failed, so building a workspace where more than one crate uses the same Dune project could fail.
 - Converting an `OCamlBytes` into a `String` could result in invalid UTF-8. Now the invalid sequences are
   replaced, as it is done for OCaml strings.
 - Panic messages with null bytes are preserved when raised as OCaml exceptions.
