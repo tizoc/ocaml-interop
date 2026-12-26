@@ -164,7 +164,7 @@ const BOX_OPS_DYN_DROP: custom_operations = custom_operations {
 
 extern "C" fn drop_box_dyn(oval: RawOCaml) {
     unsafe {
-        let box_ptr = ocaml_sys::field(oval, 1) as *mut Pin<Box<dyn Any>>;
+        let box_ptr = ocaml_sys::field(oval, 1) as *mut PinnedDynBox;
         ptr::drop_in_place(box_ptr);
     }
 }
@@ -190,14 +190,20 @@ extern "C" fn drop_box_dyn(oval: RawOCaml) {
 // Also: caml_register_custom_operations is only useful for Marshall serialization,
 // skip it
 
+/// What the custom block of a [`DynBox`] contains: a fatter Box, that points to data then to
+/// vtable.
+///
+/// Any thread of any domain can end up with a reference to the block, or be the one that
+/// finalizes it.
+pub(crate) type PinnedDynBox = Pin<Box<dyn Any + Send + Sync>>;
+
 /// Allocate a `DynBox` for a value of type `A`.
-pub fn alloc_box<A: 'static>(cr: &mut OCamlRuntime, data: A) -> OCaml<DynBox<A>> {
+pub fn alloc_box<A: Send + Sync + 'static>(cr: &mut OCamlRuntime, data: A) -> OCaml<'_, DynBox<A>> {
     let oval;
-    // A fatter Box, points to data then to vtable
-    type B = Pin<Box<dyn Any>>;
     unsafe {
-        oval = ocaml_sys::caml_alloc_custom(&BOX_OPS_DYN_DROP, mem::size_of::<B>(), 0, 1);
-        let box_ptr = ocaml_sys::field(oval, 1) as *mut B;
+        oval =
+            ocaml_sys::caml_alloc_custom(&BOX_OPS_DYN_DROP, mem::size_of::<PinnedDynBox>(), 0, 1);
+        let box_ptr = ocaml_sys::field(oval, 1) as *mut PinnedDynBox;
         std::ptr::write(box_ptr, Box::pin(data));
     }
     unsafe { OCaml::new(cr, oval) }

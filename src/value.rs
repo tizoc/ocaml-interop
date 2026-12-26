@@ -4,11 +4,10 @@
 use crate::{
     boxroot::BoxRoot,
     error::OCamlFixnumConversionError,
-    memory::{alloc_box, OCamlCell},
+    memory::{alloc_box, OCamlCell, PinnedDynBox},
     mlvalues::*,
     FromOCaml, OCamlRef, OCamlRuntime,
 };
-use core::any::Any;
 use core::borrow::Borrow;
 use core::{marker::PhantomData, ops::Deref, slice, str};
 use ocaml_sys::{
@@ -142,13 +141,17 @@ impl<'a, T> OCaml<'a, T> {
     }
 }
 
-impl<'a, T: 'static> OCaml<'a, DynBox<T>> {
+impl<'a, T: Send + Sync + 'static> OCaml<'a, DynBox<T>> {
     /// Build an OCaml value wrapping a Rust value
     ///
     /// The returned value will be opaque to the OCaml side, though you
     /// can provide functions using it and expose them to OCaml.
     ///
     /// It will be dropped if it stops being referenced by the GC.
+    ///
+    /// The wrapped value must be [`Send`] and [`Sync`], because nothing prevents OCaml
+    /// from sharing it between domains, and it can be dropped by any of them. For values
+    /// that are modified, use a `Mutex` or a `RwLock` instead of a `RefCell`.
     ///
     /// **Experimental**
     pub fn box_value(cr: &'a mut OCamlRuntime, v: T) -> Self {
@@ -171,7 +174,7 @@ impl OCaml<'static, ()> {
 impl<A: 'static> Borrow<A> for OCaml<'_, DynBox<A>> {
     fn borrow(&self) -> &A {
         Pin::get_ref(Pin::as_ref(
-            unsafe { self.custom_ptr_val::<Pin<Box<dyn Any>>>().as_ref() }
+            unsafe { self.custom_ptr_val::<PinnedDynBox>().as_ref() }
                 .expect("Custom block contains null pointer"),
         ))
         .downcast_ref::<A>()

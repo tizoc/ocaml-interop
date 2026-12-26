@@ -67,3 +67,15 @@ pub struct StartupGuardIsNotARuntimeHandle;
 /// # }
 /// ```
 pub struct NoCharBigarrays;
+
+// Checks that values that can't be shared between threads are not accepted by `box_value`,
+// because OCaml can access and drop them from any domain.
+// Must fail with:
+// error[E0277]: `Rc<i32>` cannot be sent between threads safely
+/// ```compile_fail
+/// # use ocaml_interop::*;
+/// # fn test(cr: &mut OCamlRuntime) {
+/// let value = OCaml::box_value(cr, std::rc::Rc::new(1));
+/// # }
+/// ```
+pub struct DynBoxNeedsThreadSafeValues;
