@@ -63,13 +63,16 @@ fn generate_variant_pattern(
         VariantKind::Struct => variant_rep
             .fields
             .iter()
-            .map(|field| {
-                let field_ident = field
+            .enumerate()
+            .map(|(idx, field)| {
+                let field_name = field
                     .ident
                     .as_ref()
-                    .expect("Named field in struct variant must have an identifier")
-                    .clone();
-                (quote! { #field_ident: ref #field_ident }, field_ident)
+                    .expect("Named field in struct variant must have an identifier");
+                // Not bound to its own name, because it could be the same as the one of
+                // another variable of the generated code
+                let field_ident = make_field_var(idx, Some(field.span));
+                (quote! { #field_name: ref #field_ident }, field_ident)
             })
             .unzip(),
         _ => unreachable!(),

@@ -276,3 +276,75 @@ fn test_invalid_utf8_to_ocaml_string() {
         assert_eq!(cr.get(&string).as_bytes(), b"abc\xff");
     });
 }
+
+// The names of these fields are also the ones of variables in the generated code
+#[derive(ToOCaml, FromOCaml, Debug, PartialEq)]
+enum FieldNames {
+    Unit,
+    One {
+        v: String,
+    },
+    Many {
+        cr: String,
+        block_root: f64,
+        field0: String,
+        value: bool,
+    },
+}
+
+#[derive(ToOCaml, FromOCaml, Debug, PartialEq)]
+#[ocaml(polymorphic_variant)]
+enum PolymorphicFieldNames {
+    Unit,
+    One {
+        cr: String,
+    },
+    Many {
+        v: String,
+        cr: f64,
+        block_root: String,
+        tuple_root: bool,
+        polytag: String,
+        payload: String,
+        field1: String,
+        field0: String,
+    },
+}
+
+#[test]
+fn test_field_names_of_struct_variants() {
+    let s = |s: &str| s.to_owned();
+    with_domain_lock(|cr| {
+        for value in [
+            FieldNames::Unit,
+            FieldNames::One { v: s("v") },
+            FieldNames::Many {
+                cr: s("cr"),
+                block_root: 1.5,
+                field0: s("field0"),
+                value: true,
+            },
+        ] {
+            let root: BoxRoot<FieldNames> = value.to_boxroot(cr);
+            assert_eq!(root.to_rust::<FieldNames>(cr), value);
+        }
+
+        for value in [
+            PolymorphicFieldNames::Unit,
+            PolymorphicFieldNames::One { cr: s("cr") },
+            PolymorphicFieldNames::Many {
+                v: s("v"),
+                cr: 1.5,
+                block_root: s("block_root"),
+                tuple_root: true,
+                polytag: s("polytag"),
+                payload: s("payload"),
+                field1: s("field1"),
+                field0: s("field0"),
+            },
+        ] {
+            let root: BoxRoot<PolymorphicFieldNames> = value.to_boxroot(cr);
+            assert_eq!(root.to_rust::<PolymorphicFieldNames>(cr), value);
+        }
+    });
+}

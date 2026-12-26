@@ -412,16 +412,13 @@ mod tests {
 
                         // Compare tag field with expected hash
                         if unsafe { v.field::<::ocaml_interop::OCamlInt>(0).raw() } == Step {
-                            let count = unsafe { v.field::<OCamlInt>(1).to_rust() };
-                            return Self::Step { count };
+                            let field0 = unsafe { v.field::<OCamlInt>(1).to_rust() };
+                            return Self::Step { count: field0 };
                         } else if unsafe { v.field::<::ocaml_interop::OCamlInt>(0).raw() } == SaveLogMessage {
-                            let (filename, message) = unsafe {
-                                v.field::<(
-                                    <String as ::ocaml_interop::DefaultOCamlMapping>::OCamlType,
-                                    <String as ::ocaml_interop::DefaultOCamlMapping>::OCamlType
-                                )>(1).to_rust()
-                            };
-                            return Self::SaveLogMessage { filename, message };
+                            let payload = unsafe { v.field::<()>(1) };
+                            let field0 = unsafe { payload.field::< <String as ::ocaml_interop::DefaultOCamlMapping>::OCamlType >(0).to_rust() };
+                            let field1 = unsafe { payload.field::< <String as ::ocaml_interop::DefaultOCamlMapping>::OCamlType >(1).to_rust() };
+                            return Self::SaveLogMessage { filename: field0, message: field1 };
                         } else {
                             panic!("Unknown block polymorphic variant tag when converting OCaml<Movement> to Movement");
                         }
@@ -725,8 +722,8 @@ mod tests {
                             let field0 = unsafe { v.field::< <String as ::ocaml_interop::DefaultOCamlMapping>::OCamlType >(1).to_rust() };
                             return Self::Success(field0);
                         } else if unsafe { v.field::<::ocaml_interop::OCamlInt>(0).raw() } == Error {
-                            let message = unsafe { v.field::< <String as ::ocaml_interop::DefaultOCamlMapping>::OCamlType >(1).to_rust() };
-                            return Self::Error { message };
+                            let field0 = unsafe { v.field::< <String as ::ocaml_interop::DefaultOCamlMapping>::OCamlType >(1).to_rust() };
+                            return Self::Error { message: field0 };
                         } else {
                             panic!("Unknown block polymorphic variant tag when converting OCaml<CustomTagged> to CustomTagged");
                         }

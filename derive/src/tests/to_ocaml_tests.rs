@@ -99,11 +99,11 @@ fn test_to_ocaml_simple_enum() {
                         }
                         unsafe { ::ocaml_interop::OCaml::new(cr, block_root.get_raw()) }
                     }
-                    MySimpleEnum::C { val: ref val } => {
+                    MySimpleEnum::C { val: ref field0 } => {
                         let block_root: ::ocaml_interop::BoxRoot<()> = ::ocaml_interop::BoxRoot::new(unsafe {
                             ::ocaml_interop::OCaml::new(cr, ::ocaml_interop::internal::caml_alloc(1usize, 1))
                         });
-                        let ocaml_field0: ::ocaml_interop::OCaml< <String as ::ocaml_interop::DefaultOCamlMapping>::OCamlType> = val.to_ocaml(cr);
+                        let ocaml_field0: ::ocaml_interop::OCaml< <String as ::ocaml_interop::DefaultOCamlMapping>::OCamlType> = field0.to_ocaml(cr);
                         unsafe {
                             ::ocaml_interop::internal::store_field(block_root.get_raw(), 0usize, ocaml_field0.raw());
                         }
