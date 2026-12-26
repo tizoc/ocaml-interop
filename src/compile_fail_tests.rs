@@ -246,3 +246,19 @@ pub struct NoDifferentLayoutsForTheSameType;
 /// struct SamePoint(#[ocaml(as_ = "Point<f64>")] Point<f64>);
 /// ```
 pub struct NoDifferentLayoutsInTransparentTypes;
+
+// Must fail with:
+// error: unreachable pattern
+/// ```compile_fail
+/// #![deny(unreachable_patterns)]
+/// # use ocaml_interop::*;
+/// #[derive(FromOCaml)]
+/// #[ocaml(polymorphic_variant)]
+/// enum Level {
+///     #[ocaml(tag = "high")]
+///     High,
+///     #[ocaml(tag = "high")]
+///     Low,
+/// }
+/// ```
+pub struct NoRepeatedVariantTags;

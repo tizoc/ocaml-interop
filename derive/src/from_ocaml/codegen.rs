@@ -10,7 +10,7 @@ use crate::common::{
     },
     format_type,
     parsing::{parse_input, EnumKind, TypeRep, TypeRepData, VariantKind},
-    polytag_utils::generate_polytag_hash,
+    polytag_utils::generate_hash_variant_call,
     representation::{generate_float_record_flag, generate_transparent_check, implement_record},
     validation, OCamlInteropError, Result,
 };
@@ -30,59 +30,48 @@ fn generate_conversion_error_message(
     )
 }
 
-/// Builds an if-else chain from a list of conditions
-fn build_conditional_chain(conditions: &[TokenStream]) -> TokenStream {
-    match conditions {
-        [] => quote! {},
-        [first] => quote! { if #first },
-        [first, rest @ ..] => quote! { if #first #(else if #rest)* },
-    }
-}
-
-/// Generates an error branch with panic message
-fn generate_error_branch(
+/// Generates a `match` that selects a polymorphic variant from the hash of its name.
+///
+/// The hashes are constants, so the compiler warns about the variants that have the same one.
+fn generate_variant_match(
     type_rep: &TypeRep,
-    should_generate: bool,
+    raw_hash: TokenStream,
+    arms: &[(&crate::common::parsing::VariantRep, TokenStream)],
     error_type: &str,
 ) -> TokenStream {
-    if should_generate {
-        let ty_generics = type_rep.generics.split_for_impl().1;
-        let type_ident = &type_rep.ident;
-        let ocaml_type = &type_rep.ocaml_target_type_ts;
-        let message =
-            generate_conversion_error_message(ocaml_type, type_ident, ty_generics, error_type);
-        quote! {
-            else {
-                panic!(#message);
-            }
-        }
-    } else {
-        quote! {}
-    }
-}
-
-/// The variable with the hash of a variant. It can't have just the name of the variant, because it
-/// is common to have a struct with the same one, and variables can't shadow them.
-fn make_hash_var(variant: &crate::common::parsing::VariantRep) -> syn::Ident {
-    format_ident!("hash_of_{}", variant.ident)
-}
-
-/// Generates hash computation setup code for variants
-fn generate_variant_hash_setup(
-    variants: &[&crate::common::parsing::VariantRep],
-) -> Vec<TokenStream> {
-    variants
+    // With the position of the variants, so that is where the compiler shows the warning
+    let hash_const_names: Vec<_> = arms
         .iter()
-        .map(|v| {
-            let hash_var = make_hash_var(v);
-            let tag_str = v.attrs.get_tag().as_ref();
-            let poly_tag = generate_polytag_hash(&v.ident, tag_str);
+        .enumerate()
+        .map(|(idx, (variant, _))| format_ident!("HASH_{}", idx, span = variant.ident.span()))
+        .collect();
+    let hash_consts = arms
+        .iter()
+        .zip(&hash_const_names)
+        .map(|((variant, _), name)| {
+            let hash = generate_hash_variant_call(&variant.ident, variant.attrs.get_tag().as_ref());
             quote! {
-                #[allow(non_snake_case)]
-                let #hash_var = #poly_tag;
+                const #name: ::ocaml_interop::RawOCaml = #hash;
             }
-        })
-        .collect()
+        });
+    let match_arms = arms
+        .iter()
+        .zip(&hash_const_names)
+        .map(|((_, result), name)| quote! { #name => #result, });
+    let message = generate_conversion_error_message(
+        &type_rep.ocaml_target_type_ts,
+        &type_rep.ident,
+        type_rep.generics.split_for_impl().1,
+        error_type,
+    );
+
+    quote! {
+        #(#hash_consts)*
+        match unsafe { #raw_hash } {
+            #(#match_arms)*
+            _ => panic!(#message),
+        }
+    }
 }
 
 /// Generates the expression that builds a variant with fields from the variables that
@@ -113,7 +102,6 @@ fn generate_variant_constructor(variant: &crate::common::parsing::VariantRep) ->
 fn generate_polymorphic_variant_extraction(
     variant: &crate::common::parsing::VariantRep,
 ) -> TokenStream {
-    let hash_var = make_hash_var(variant);
     let fields = &variant.fields;
 
     // A single argument is stored directly in the block of the variant (after the
@@ -141,10 +129,10 @@ fn generate_polymorphic_variant_extraction(
     let constructor = generate_variant_constructor(variant);
 
     quote! {
-        unsafe { v.field::<::ocaml_interop::OCamlInt>(0).raw() } == #hash_var {
+        {
             #payload_setup
             #(#field_extractions)*
-            return #constructor;
+            #constructor
         }
     }
 }
@@ -217,34 +205,20 @@ fn generate_polymorphic_enum_body(
     let (unit_variants, payload_variants): (Vec<_>, Vec<_>) =
         variants.iter().partition(|v| v.kind == VariantKind::Unit);
 
-    let unit_variant_setup = generate_variant_hash_setup(&unit_variants);
-    let unit_variant_checks: Vec<TokenStream> = unit_variants
-        .iter()
-        .map(|v| {
-            let variant_ident = &v.ident;
-            let hash_var = make_hash_var(v);
-            quote! {
-                raw_val == #hash_var {
-                    return Self::#variant_ident;
-                }
-            }
-        })
-        .collect();
-
-    let unit_variant_chain = build_conditional_chain(&unit_variant_checks);
-    let unit_variant_end = generate_error_branch(
-        type_rep,
-        !unit_variants.is_empty(),
-        "Unknown unit polymorphic variant",
-    );
-
     let long_value_branch = if !unit_variants.is_empty() {
-        quote! {
-            #(#unit_variant_setup)*
-            let raw_val = unsafe { v.raw() };
-            #unit_variant_chain
-            #unit_variant_end
-        }
+        let arms: Vec<_> = unit_variants
+            .iter()
+            .map(|v| {
+                let variant_ident = &v.ident;
+                (*v, quote! { Self::#variant_ident })
+            })
+            .collect();
+        generate_variant_match(
+            type_rep,
+            quote! { v.raw() },
+            &arms,
+            "Unknown unit polymorphic variant",
+        )
     } else {
         let ty_generics = type_rep.generics.split_for_impl().1;
         let type_ident = &type_rep.ident;
@@ -258,19 +232,6 @@ fn generate_polymorphic_enum_body(
         quote! { panic!(#message); }
     };
 
-    let payload_variant_setup = generate_variant_hash_setup(&payload_variants);
-    let payload_variant_extractions: Vec<TokenStream> = payload_variants
-        .iter()
-        .map(|v| generate_polymorphic_variant_extraction(v))
-        .collect();
-
-    let payload_variant_chain = build_conditional_chain(&payload_variant_extractions);
-    let payload_variant_end = generate_error_branch(
-        type_rep,
-        !payload_variants.is_empty(),
-        "Unknown block polymorphic variant tag",
-    );
-
     let ty_generics = type_rep.generics.split_for_impl().1;
     let type_ident = &type_rep.ident;
     let ocaml_type = &type_rep.ocaml_target_type_ts;
@@ -282,13 +243,21 @@ fn generate_polymorphic_enum_body(
     ) + ": expected a polymorphic variant";
 
     let payload_branch = (!payload_variants.is_empty()).then(|| {
+        let arms: Vec<_> = payload_variants
+            .iter()
+            .map(|v| (*v, generate_polymorphic_variant_extraction(v)))
+            .collect();
+        let variant_match = generate_variant_match(
+            type_rep,
+            quote! { v.field::<::ocaml_interop::OCamlInt>(0).raw() },
+            &arms,
+            "Unknown block polymorphic variant tag",
+        );
         quote! {
             else if v.is_block_sized(2)
                 && v.tag_value() == ::ocaml_interop::internal::tag::TAG_POLYMORPHIC_VARIANT
             {
-                #(#payload_variant_setup)*
-                #payload_variant_chain
-                #payload_variant_end
+                #variant_match
             }
         }
     });

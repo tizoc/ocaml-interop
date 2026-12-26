@@ -40,6 +40,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   a `Vec` was necessary for the first ones, and a slice for the last one.
 - `&str` and `&[T]` have a default OCaml type in the derive macros.
 - `OCaml::try_as_str` returns an error for the strings that are not valid UTF-8, instead of panicking like `as_str`.
+- The compiler warns about variants with the same tag in a `#[derive(FromOCaml)]` with `polymorphic_variant`.
 
 ### Changed
 
