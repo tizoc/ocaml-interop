@@ -142,6 +142,10 @@ let bigarray_size_in_bytes arr = Bigarray.Array1.size_in_bytes arr
 let register_late_function () =
   Callback.register "late_function" (fun n -> n + 1)
 
+external rust_at_exit : int -> unit = "rust_at_exit"
+
+let () = at_exit (fun () -> rust_at_exit 42)
+
 let () =
   Callback.register "register_late_function" register_late_function;
   Callback.register "bigarray_size_in_bytes" bigarray_size_in_bytes;

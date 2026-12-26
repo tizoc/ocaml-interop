@@ -156,12 +156,14 @@ impl OCamlRuntime {
 
 impl Drop for OCamlRuntimeStartupGuard {
     fn drop(&mut self) {
-        RUNTIME_STATE.store(RUNTIME_SHUT_DOWN, Ordering::Release);
         unsafe {
             ocaml_sys::caml_leave_blocking_section();
-            boxroot_teardown();
             ocaml_sys::caml_shutdown();
+            // `boxroot_teardown` is not called, because any `BoxRoot` that is dropped later
+            // would access memory that was released by it. It doesn't make a difference in
+            // practice, because the runtime can't be started again.
         }
+        RUNTIME_STATE.store(RUNTIME_SHUT_DOWN, Ordering::Release);
     }
 }
 

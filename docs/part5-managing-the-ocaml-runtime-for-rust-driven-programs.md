@@ -12,8 +12,8 @@ initialized; [`OCamlRuntime::init()`](OCamlRuntime::init) must not be called in 
     -   This function should be called once at the startup of the Rust program.
 -   **[`OCamlRuntimeStartupGuard`]:**
     -   An RAII guard instance returned by [`OCamlRuntime::init()`](OCamlRuntime::init).
-    -   Upon being dropped, this guard automatically executes
-        `boxroot_teardown` and `caml_shutdown` to ensure proper cleanup of the OCaml runtime.
+    -   Upon being dropped, this guard automatically executes `caml_shutdown`, that calls the functions
+        registered with `at_exit` and cleans up the OCaml runtime.
     -   It is `!Send` and `!Sync`.
     -   It doesn't give access to the runtime. The domain lock must be acquired for that, as
         described in the next section.

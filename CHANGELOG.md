@@ -42,6 +42,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   them from any domain. Replace `RefCell` by `Mutex` or `RwLock` in the types that don't fulfill this.
 - Functions declared with `ocaml!` can be called if they are registered after a call that failed because they were
   not. The failed lookup was cached, so all the later calls failed too.
+- Rust functions that are called by OCaml while the runtime shuts down (from `at_exit`) crashed if they used
+  a `BoxRoot`, and so could a `BoxRoot` dropped after the shutdown.
 - `DuneBuilder` uses the same root directory as Dune. It didn't find a `dune-project` file that was in the
   directory of the OCaml sources, and it ignored `dune-workspace` files.
 - `DuneBuilder::with_profile` looked for the results of the build in a directory that doesn't exist.
