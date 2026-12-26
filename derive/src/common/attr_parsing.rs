@@ -144,9 +144,6 @@ impl OCamlAttributes {
     }
 
     // Simple accessor methods
-    pub fn get_name(&self) -> &Option<String> {
-        &self.name
-    }
     pub fn get_tag(&self) -> &Option<String> {
         &self.tag
     }

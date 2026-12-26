@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: MIT
 
-use proc_macro2::TokenStream;
+use proc_macro2::{Span, TokenStream};
 use quote::{format_ident, quote, quote_spanned};
-use syn::{spanned::Spanned, Error};
+use syn::{ext::IdentExt, spanned::Spanned, Error};
 
 use crate::export::{
     core::{ExportedFnData, InteropTypeDetail, PrimitiveInteropType, ProcessedArg},
@@ -246,6 +246,98 @@ fn generate_bytecode_function(
     })
 }
 
+/// Generate the description of a type of the signature
+fn describe_signature_type(type_detail: &InteropTypeDetail) -> TokenStream {
+    let (ty, passing) = match type_detail {
+        InteropTypeDetail::Unit => (
+            quote! { ::ocaml_interop::describe::TypeExpr::named("unit") },
+            quote! { Value },
+        ),
+        InteropTypeDetail::Primitive { primitive_type, .. } => {
+            let (name, passing) = match primitive_type {
+                PrimitiveInteropType::F64 => ("float", quote! { Unboxed }),
+                PrimitiveInteropType::I64 => ("int64", quote! { Unboxed }),
+                PrimitiveInteropType::I32 => ("int32", quote! { Unboxed }),
+                PrimitiveInteropType::Bool => ("bool", quote! { Untagged }),
+                PrimitiveInteropType::ISize => ("int", quote! { Untagged }),
+            };
+            (
+                quote! { ::ocaml_interop::describe::TypeExpr::named(#name) },
+                passing,
+            )
+        }
+        InteropTypeDetail::OCaml { inner_type, .. }
+        | InteropTypeDetail::BoxRoot { inner_type, .. } => (
+            quote! { ::ocaml_interop::internal::Describe::<#inner_type>::new().__ocaml_interop_describe() },
+            quote! { Value },
+        ),
+    };
+    quote! {
+        ::ocaml_interop::describe::SignatureType::new(
+            #ty,
+            ::ocaml_interop::describe::Passing::#passing,
+        )
+    }
+}
+
+/// Generate the description of the function, that is used to generate its OCaml declaration.
+///
+/// It is a function that is found by the `signature!` macro. Its name must not be one that the crate
+/// can use for something else, like the name of the exported function in another namespace.
+fn generate_signature(data: &ExportedFnData) -> TokenStream {
+    let native_fn_name = &data.native_fn_name;
+    let signature_fn_name = signature_fn_name(native_fn_name, Span::call_site());
+    let visibility = &data.visibility;
+    let name = native_fn_name.unraw().to_string();
+    let bytecode_name = match bytecode_stub_name(data) {
+        Some(bytecode_fn_name) => {
+            let bytecode_name = bytecode_fn_name.unraw().to_string();
+            quote! { ::core::option::Option::Some(#bytecode_name) }
+        }
+        None => quote! { ::core::option::Option::None },
+    };
+    let noalloc = data.noalloc;
+    let params = data
+        .processed_args
+        .iter()
+        .map(|arg| describe_signature_type(&arg.type_detail));
+    let result = describe_signature_type(&data.return_interop_detail);
+
+    quote! {
+        #[doc(hidden)]
+        #visibility fn #signature_fn_name() -> ::ocaml_interop::describe::Signature {
+            let mut __signature = ::ocaml_interop::describe::Signature::new(
+                #name,
+                ::ocaml_interop::internal::vec![#(#params),*],
+                #result,
+            );
+            __signature.bytecode_name = #bytecode_name;
+            __signature.noalloc = #noalloc;
+            __signature
+        }
+    }
+}
+
+fn signature_fn_name(native_fn_name: &syn::Ident, span: Span) -> syn::Ident {
+    format_ident!(
+        "__ocaml_interop_signature_of_{}",
+        native_fn_name,
+        span = span
+    )
+}
+
+/// `signature!(path::of::function)`
+pub(crate) fn expand_signature(mut path: syn::Path) -> Result<TokenStream, Error> {
+    let error = Error::new(path.span(), "expected the path of an exported function");
+    match path.segments.last_mut() {
+        Some(function) if function.arguments.is_none() => {
+            function.ident = signature_fn_name(&function.ident, function.ident.span());
+            Ok(quote! { #path() })
+        }
+        _ => Err(error),
+    }
+}
+
 fn requires_bytecode_stub(data: &ExportedFnData) -> bool {
     let has_many_args = data.processed_args.len() > 5;
     let has_primitive_arg = data
@@ -329,8 +421,8 @@ pub(crate) fn expand_function_from_data(data: &ExportedFnData) -> Result<TokenSt
         }
     };
 
-    // Step 7: Build result collection, starting with the native function
-    let mut all_generated_code = vec![native_fn_impl];
+    // Step 7: Build result collection, starting with the native function and its description
+    let mut all_generated_code = vec![native_fn_impl, generate_signature(data)];
 
     // Step 8: Generate bytecode function if needed
     if let Some(bytecode_fn_name) = bytecode_stub_name(data) {

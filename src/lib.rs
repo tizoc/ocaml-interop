@@ -111,10 +111,12 @@
 //! - [caml-oxide](https://github.com/stedolan/caml-oxide), the code from that paper.
 //! - [ocaml-rs](https://github.com/zshipko/ocaml-rs), another OCaml<->Rust FFI library.
 
+extern crate self as ocaml_interop;
+
 mod boxroot;
 mod closure;
 mod conv;
-mod describe;
+pub mod describe;
 mod error;
 mod macros;
 mod memory;
@@ -252,6 +254,7 @@ pub use ocaml_interop_derive::{export, DefaultOCamlMapping, FromOCaml, OCamlDesc
 #[doc(hidden)]
 pub mod internal {
     pub use crate::closure::OCamlClosure;
+    pub use crate::describe::Describe;
     pub use crate::memory::{alloc_tuple, caml_alloc, store_field};
     pub use crate::mlvalues::tag;
     pub use crate::mlvalues::UNIT;
@@ -259,13 +262,16 @@ pub mod internal {
     pub use crate::ocaml_interop_known_record as known_record;
     pub use crate::record::{
         alloc_record, boxed_float_record_field, check_alias, check_struct, check_transparent,
-        direction, first_known, float_record_field, store_record_field, DeclaredAlias,
-        GenericFieldType, GenericRustFieldType, KnownRecord, KnownRepresentation, RecordOf,
-        RepresentationOf, UnknownRecord, UnknownRepresentation,
+        direction, first_known, float_record_field, record_layouts, store_record_field,
+        DeclaredAlias, GenericFieldType, GenericRustFieldType, KnownRecord, KnownRepresentation,
+        RecordOf, RepresentationOf, UnknownRecord, UnknownRepresentation,
     };
     pub use crate::runtime::internal::local_runtime_handle;
     pub use ocaml_boxroot_sys::boxroot_teardown;
     pub use ocaml_sys::caml_hash_variant;
+    // The macros can't use the one that is in scope, because there could be none, or another one
+    pub use std::vec;
+
     use std::borrow::Cow;
 
     // To bypass ocaml_sys::int_val unsafe declaration

@@ -2,6 +2,7 @@
 
 use crate::common::attr_parsing::OCamlAttributes;
 use crate::from_ocaml::codegen::expand_from_ocaml;
+use crate::ocaml_describer::codegen::expand_ocaml_describer;
 use crate::to_ocaml::codegen::expand_to_ocaml;
 use proc_macro2::TokenStream;
 use quote::{format_ident, quote};
@@ -81,6 +82,7 @@ fn test_misplaced_ocaml_attribute_is_an_error() {
         for result in [
             expand_to_ocaml(input.clone()),
             expand_from_ocaml(input.clone()),
+            expand_ocaml_describer(input.clone()),
         ] {
             let message = result.unwrap_err().to_string();
             assert!(message.contains("only applicable on"), "{name}: {message}");

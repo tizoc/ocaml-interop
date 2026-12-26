@@ -40,6 +40,21 @@ pub fn export(attr: TokenStream, item: TokenStream) -> TokenStream {
     }
 }
 
+// Documented in `ocaml_interop::describe`
+#[proc_macro]
+pub fn signature(input: TokenStream) -> TokenStream {
+    syn::parse(input)
+        .and_then(export::codegen::expand_signature)
+        .unwrap_or_else(|err| err.to_compile_error())
+        .into()
+}
+
+/// Describes the OCaml type for a Rust type, to generate its declaration.
+///
+/// It is the type that `ToOCaml` and `FromOCaml` use for the same attributes: the Rust type itself,
+/// or the one in `#[ocaml(as_ = "...")]`, that must be in the same crate and have the same type
+/// parameters. The fields without that attribute need an implementation of `DefaultOCamlMapping`,
+/// that can be derived too.
 #[proc_macro_derive(OCamlDescriber, attributes(ocaml))]
 pub fn ocaml_describer_derive(input: TokenStream) -> TokenStream {
     // Convert proc_macro::TokenStream to proc_macro2::TokenStream for internal use

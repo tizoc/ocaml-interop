@@ -161,7 +161,7 @@ fn codegen_struct_impl(
     if type_rep.attrs.is_transparent() {
         let field = &fields[0];
         let field_ocaml_type = get_ocaml_type(field, TypeDirection::FromOCaml);
-        let check = generate_transparent_check(type_rep, &field_ocaml_type);
+        let check = generate_transparent_check(type_rep, field, &field_ocaml_type);
 
         return Ok(quote! {
             unsafe impl #impl_generics ::ocaml_interop::FromOCaml<#ocaml_type> for #type_ident #ty_generics #where_clause {

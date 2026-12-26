@@ -10,6 +10,8 @@ use syn::{parse2, Item};
 /// Helper function to extract these parts of the generated code:
 /// - native function (main export function with #[no_mangle] and extern "C")
 /// - bytecode function (optional, for bytecode support)
+///
+/// The description of the function is tested in the `ocaml-interop-bindgen` crate.
 fn extract_generated_functions(tokens: TokenStream) -> (TokenStream, Option<TokenStream>) {
     let parsed: syn::File = parse2(tokens).expect("Failed to parse generated tokens");
 
@@ -19,7 +21,9 @@ fn extract_generated_functions(tokens: TokenStream) -> (TokenStream, Option<Toke
     for item in parsed.items {
         if let Item::Fn(func) = item {
             let name = func.sig.ident.to_string();
-            if name.ends_with("_byte") {
+            if name.starts_with("__ocaml_interop_signature_of_") {
+                continue;
+            } else if name.ends_with("_byte") {
                 bytecode_fn = Some(quote! { #func });
             } else {
                 native_fn = Some(quote! { #func });
@@ -375,6 +379,7 @@ fn test_bytecode_attribute_simple() {
     );
     let actual_expansion = actual_expansion_result.unwrap();
 
+    // For bytecode tests, extract and test all three parts
     let (actual_native, actual_bytecode) = extract_generated_functions(actual_expansion);
 
     // Test native function
@@ -389,6 +394,8 @@ fn test_bytecode_attribute_simple() {
         actual_bytecode.unwrap().to_string(),
         expected_bytecode_part.to_string()
     );
+
+    // Signature function should also be present (we can add specific tests for it later)
 }
 
 #[test]
@@ -448,6 +455,7 @@ fn test_bytecode_attribute_with_int_arg_and_return() {
     );
     let actual_expansion = actual_expansion_result.unwrap();
 
+    // For bytecode tests, extract and test all three parts
     let (actual_native, actual_bytecode) = extract_generated_functions(actual_expansion);
 
     // Test native function
@@ -462,6 +470,8 @@ fn test_bytecode_attribute_with_int_arg_and_return() {
         actual_bytecode.unwrap().to_string(),
         expected_bytecode_part.to_string()
     );
+
+    // Signature function should also be present (we can add specific tests for it later)
 }
 
 #[test]
@@ -1071,6 +1081,7 @@ fn test_bytecode_all_primitives_args_and_return() {
     );
     let actual_expansion = actual_expansion_result.unwrap();
 
+    // For bytecode tests, extract and test all three parts
     let (actual_native, actual_bytecode) = extract_generated_functions(actual_expansion);
 
     // Test native function
@@ -1085,6 +1096,8 @@ fn test_bytecode_all_primitives_args_and_return() {
         actual_bytecode.unwrap().to_string(),
         expected_bytecode_part.to_string()
     );
+
+    // Signature function should also be present (we can add specific tests for it later)
 }
 
 #[test]

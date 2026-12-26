@@ -17,6 +17,7 @@ use ocaml_sys::{
 };
 
 use crate::{
+    describe::RecordLayout,
     mlvalues::{tag, OCamlFloat, RawOCaml},
     BoxRoot, DefaultOCamlMapping, OCaml, OCamlRuntime,
 };
@@ -167,11 +168,12 @@ macro_rules! ocaml_interop_known_record {
             $crate::internal::RepresentationOf::<$ty>::OCAML_INTEROP_IS_FLOAT_RECORD,
             $crate::internal::RecordOf::<$ty, $crate::internal::direction::ToOCaml>::OCAML_INTEROP_IS_FLOAT_RECORD,
             $crate::internal::RecordOf::<$ty, $crate::internal::direction::FromOCaml>::OCAML_INTEROP_IS_FLOAT_RECORD,
+            $crate::internal::RecordOf::<$ty, $crate::internal::direction::OCamlDescriber>::OCAML_INTEROP_IS_FLOAT_RECORD,
         ]
     }};
 }
 
-type KnownFloatRecord = [Option<bool>; 3];
+type KnownFloatRecord = [Option<bool>; 4];
 
 /// What is known about the field of a `#[ocaml(transparent)]` type is also known about the type.
 pub const fn first_known(is_float_record: KnownFloatRecord) -> Option<bool> {
@@ -230,10 +232,27 @@ pub const fn check_transparent(
     }
 }
 
+/// The layouts that the derive macros use for a record, without repeating them.
+pub fn record_layouts(is_float_record: KnownFloatRecord) -> Vec<RecordLayout> {
+    let mut layouts = Vec::new();
+    for is_float_record in is_float_record.into_iter().flatten() {
+        let layout = match is_float_record {
+            true => RecordLayout::Floats,
+            false => RecordLayout::Values,
+        };
+        if !layouts.contains(&layout) {
+            layouts.push(layout);
+        }
+    }
+    layouts
+}
+
 /// The derive macro that implements [`KnownRecord`].
 pub mod direction {
     pub struct ToOCaml;
     pub struct FromOCaml;
+    /// The layout of the description, because the conversions could be implemented by hand
+    pub struct OCamlDescriber;
 }
 
 /// Allocates a record with `size` fields.

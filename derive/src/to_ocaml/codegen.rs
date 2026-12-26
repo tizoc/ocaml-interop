@@ -205,7 +205,7 @@ fn codegen_struct_impl(
         let field = &fields[0];
         let field_access = quote! { self.0 };
         let field_ocaml_type = get_ocaml_type(field, TypeDirection::ToOCaml);
-        let check = generate_transparent_check(type_rep, &field_ocaml_type);
+        let check = generate_transparent_check(type_rep, field, &field_ocaml_type);
 
         return quote! {
             unsafe impl #impl_generics ::ocaml_interop::ToOCaml<#ocaml_type> for #type_ident #ty_generics #where_clause {

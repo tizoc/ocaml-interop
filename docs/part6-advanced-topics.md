@@ -89,7 +89,8 @@ field-by-field mapping.
     representation as the field (e.g., `struct Meters(f64)` for `type meters = float`), instead of a
     variant with one constructor. Derive [`DefaultOCamlMapping`](derive@DefaultOCamlMapping) too, because
     it also says that the type is an alias, and the layout of the records that contain it depends on that.
-    It is an error to derive a conversion without it, but nothing checks it if both are implemented by hand.
+    It is an error to derive a conversion or a description without it, but nothing checks it if everything
+    is implemented by hand.
     It is not needed if the type has an `as_` attribute. In that case, if it contains a `float`, the type
     in `as_` has to be a `float` too: `OCamlFloat`, or another transparent one that contains a `float` and
     derives `DefaultOCamlMapping`. That is checked when the program is compiled, except when the type is

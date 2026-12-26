@@ -17,12 +17,12 @@ fn is_float_type(ocaml_type: &TokenStream) -> TokenStream {
 }
 
 /// If the OCaml type is a record that contains only `float` fields, when it is known.
-fn known_float_record(ocaml_type: &TokenStream) -> TokenStream {
+pub fn known_float_record(ocaml_type: &TokenStream) -> TokenStream {
     quote! { ::ocaml_interop::internal::known_record!(#ocaml_type) }
 }
 
 /// The name of the type with its parameters
-fn rust_type(type_rep: &TypeRep) -> TokenStream {
+pub fn rust_type(type_rep: &TypeRep) -> TokenStream {
     let type_ident = &type_rep.ident;
     let ty_generics = type_rep.generics.split_for_impl().1;
     quote! { #type_ident #ty_generics }
@@ -82,15 +82,23 @@ pub fn generate_float_record_flag(type_rep: &TypeRep, fields: &[FieldRep]) -> To
     }
 }
 
-/// Checks that the records that contain a `#[ocaml(transparent)]` type use the right layout
-pub fn generate_transparent_check(type_rep: &TypeRep, field_type: &TokenStream) -> TokenStream {
+/// Checks that the records that contain a `#[ocaml(transparent)]` type use the right layout.
+///
+/// `field_type` is the OCaml type of the field, that doesn't have the parameters of the type if it is the
+/// one of a description.
+pub fn generate_transparent_check(
+    type_rep: &TypeRep,
+    field: &FieldRep,
+    field_type: &TokenStream,
+) -> TokenStream {
     let Some(as_type) = as_type(type_rep) else {
         return quote! { ::ocaml_interop::internal::check_alias::<Self>(); };
     };
+    let type_with_params = get_ocaml_type(field, TypeDirection::ToOCaml);
     let depends_on_instance = type_rep
         .generics
         .type_params()
-        .any(|param| contains_ident(field_type, &param.ident));
+        .any(|param| contains_ident(&type_with_params, &param.ident));
     let is_float = is_float_type(field_type);
     let is_float_as_type = is_float_type(as_type);
     let is_float_record = known_float_record(field_type);
@@ -154,6 +162,24 @@ pub fn implement_record(
         &rust_type(type_rep),
         &is_float_record,
     )
+}
+
+/// The same for the description, that is also the one of the type in `as_`. The conversions could be
+/// implemented by hand.
+pub fn implement_described_record(
+    type_rep: &TypeRep,
+    fields: &[FieldRep],
+    ocaml_types: Vec<TokenStream>,
+) -> TokenStream {
+    let is_float_record = are_all_floats(type_rep, fields, ocaml_types.into_iter());
+    [Some(&rust_type(type_rep)), as_type(type_rep)]
+        .into_iter()
+        .flatten()
+        .map(|ty| {
+            let direction = quote! { OCamlDescriber };
+            implement_known_record(type_rep, fields, direction, ty, &is_float_record)
+        })
+        .collect()
 }
 
 fn implement_known_record(
