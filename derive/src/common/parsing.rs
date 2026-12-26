@@ -273,14 +273,17 @@ pub fn extract_inner_type_from_path(
 
     match &last_segment.arguments {
         PathArguments::AngleBracketed(params) => {
-            if let Some(syn::GenericArgument::Type(inner_ty)) = params.args.first() {
-                Ok(Box::new(inner_ty.clone()))
-            } else {
-                Err(syn::Error::new_spanned(
+            // There can be a lifetime before it
+            let inner_type = params.args.iter().find_map(|arg| match arg {
+                syn::GenericArgument::Type(inner_ty) => Some(Box::new(inner_ty.clone())),
+                _ => None,
+            });
+            inner_type.ok_or_else(|| {
+                syn::Error::new_spanned(
                     &last_segment.arguments,
                     format!("{expected_wrapper_ident}<T> type argument T is missing or not a type"),
-                ))
-            }
+                )
+            })
         }
         _ => Err(syn::Error::new_spanned(
             &last_segment.arguments,

@@ -563,6 +563,36 @@ fn test_fully_qualified_paths_args_and_return() {
 }
 
 #[test]
+fn test_error_unwind_abi() {
+    let input_function = quote! {
+        pub extern "C-unwind" fn unwinding_fn(cr: &mut OCamlRuntime, num: f64) -> f64 { num }
+    };
+    let result = export_internal_logic(quote! {}, input_function);
+    let message = result.unwrap_err().to_string();
+    assert!(
+        message.contains("must use the `extern \"C\"` ABI"),
+        "{message}"
+    );
+}
+
+#[test]
+fn test_lifetimes_in_ocaml_types() {
+    let expand =
+        |input_function| export_internal_logic(quote! {}, input_function).map(|ts| ts.to_string());
+    let explicit = expand(quote! {
+        pub fn same(cr: &mut OCamlRuntime, s: OCaml<'_, String>) -> OCaml<'_, String> { s }
+    });
+    let elided = expand(quote! {
+        pub fn same(cr: &mut OCamlRuntime, s: OCaml<String>) -> OCaml<String> { s }
+    });
+    // The only difference is in the types written by the user
+    assert_eq!(
+        explicit.unwrap().replace("OCaml < '_ , ", "OCaml < "),
+        elided.unwrap()
+    );
+}
+
+#[test]
 fn test_error_no_args_other_than_runtime() {
     let attributes = quote! {};
     let input_function = quote! {
