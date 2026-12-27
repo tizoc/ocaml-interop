@@ -27,16 +27,18 @@ fn assert_runtime_is_running() {
         _ => (),
     }
 
-    // The OCaml standard library registers this function (for the runtime to call it at
-    // exit) before any code from the program runs.
-    let is_running =
-        !unsafe { ocaml_sys::caml_named_value(c"Pervasives.do_at_exit".as_ptr()).is_null() };
-
-    if !is_running {
+    if !is_ocaml_code_loaded() {
         panic!("the OCaml runtime is not initialized, `OCamlRuntime::init` must be called first");
     }
 
     RUNTIME_STATE.store(RUNTIME_RUNNING, Ordering::Release);
+}
+
+/// Returns true if the runtime was started, by us or because the program is an OCaml one.
+fn is_ocaml_code_loaded() -> bool {
+    // The OCaml standard library registers this function (for the runtime to call it at
+    // exit) before any code from the program runs.
+    !unsafe { ocaml_sys::caml_named_value(c"Pervasives.do_at_exit".as_ptr()).is_null() }
 }
 
 /// Returns true if the current thread holds the lock of an OCaml domain.
@@ -81,7 +83,8 @@ impl OCamlRuntime {
     /// Returns a `OCamlRuntimeStartupGuard` that will perform the
     /// OCaml runtime shutdown and release resources once dropped.
     ///
-    /// Returns `Err(String)` if called more than once.
+    /// Returns `Err(String)` if called more than once, or if the runtime was already started
+    /// because the program is an OCaml one that uses a Rust library.
     // The bytecode runtime of OCaml doesn't have `caml_startup`, so the libraries for OCaml programs
     // can't have a reference to it, or they can't be linked in `dune utop`. Being `inline`, this
     // function is only compiled in the programs that call it.
@@ -94,6 +97,9 @@ impl OCamlRuntime {
             .is_err()
         {
             return Err("OCaml runtime already initialized".to_string());
+        }
+        if is_ocaml_code_loaded() {
+            return Err("the OCaml runtime was already started by an OCaml program".to_string());
         }
         unsafe {
             let arg0 = c"ocaml".as_ptr() as *const ocaml_sys::Char;

@@ -9,7 +9,8 @@ initialized; do not call [`OCamlRuntime::init()`](OCamlRuntime::init).**
 
 -   **[`OCamlRuntime::init`]`() -> Result<`[`OCamlRuntimeStartupGuard`]`, String>`:**
     -   Initializes the OCaml C runtime and `boxroot`.
-    -   Call it once at startup on the main thread.
+    -   Call it once at startup on the main thread. It returns an error if the runtime was already
+        started, by another call or because the program is an OCaml one.
 -   **[`OCamlRuntimeStartupGuard`]:**
     -   An RAII guard returned by [`OCamlRuntime::init()`](OCamlRuntime::init).
     -   When dropped, it calls `caml_shutdown`, running any OCaml `at_exit` hooks and shutting down

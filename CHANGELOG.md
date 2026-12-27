@@ -116,6 +116,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   the macro generates. There were warnings about them, for example if the function uses a deprecated type.
 - Libraries for OCaml programs can be linked with the bytecode runtime, for example by `dune utop`, without any
   configuration (issue #34). There was a linking error about `caml_startup`.
+- `OCamlRuntime::init` returns an error when it is called from a library used by an OCaml program. Before, the program
+  crashed.
 
 ## [0.12.0] - 2025-05-16
 
