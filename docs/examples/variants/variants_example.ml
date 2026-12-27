@@ -47,4 +47,4 @@ let () =
   let status_rust_retrying = rust_create_status_retrying 7 in
   print_status_details status_rust_retrying "OCaml (from Rust)";
 
-  Printf.printf "\nariants example test complete.\n%!"
+  Printf.printf "\nVariants example test complete.\n%!"

@@ -3,9 +3,9 @@
 pub mod round_trip;
 
 use ocaml_interop::{
-    alloc_error, alloc_ok, BoxRoot, DefaultOCamlMapping, FromOCaml, OCaml, OCamlBytes,
-    OCamlDescriber, OCamlException, OCamlFloat, OCamlFloatArray, OCamlInt, OCamlInt32, OCamlInt64,
-    OCamlList, OCamlRef, OCamlRuntime, OCamlUniformArray, ToOCaml,
+    alloc_error, alloc_ok, BoxRoot, FromOCaml, OCaml, OCamlBytes, OCamlDescriber, OCamlException,
+    OCamlFloat, OCamlFloatArray, OCamlInt, OCamlInt32, OCamlInt64, OCamlList, OCamlRef,
+    OCamlRuntime, OCamlType, OCamlUniformArray, ToOCaml,
 };
 use std::{
     sync::atomic::{AtomicUsize, Ordering},
@@ -260,7 +260,7 @@ pub fn call_ocaml_closure(
     ocaml_function: BoxRoot<fn(OCamlInt) -> OCamlInt>,
 ) -> OCaml<Result<OCamlInt, String>> {
     let call_result: Result<i64, String> = ocaml_function
-        .try_call(cr, &0i64)
+        .try_call(cr, 0i64)
         .map(|call_result| call_result.to_rust())
         .map_err(|exception| exception.message().unwrap_or("no message".to_string()));
     call_result.to_ocaml(cr)
@@ -293,7 +293,7 @@ pub fn call_ocaml_closure_and_return_exn(
     ocaml_function: BoxRoot<fn(OCamlInt) -> OCamlInt>,
 ) -> OCaml<Result<OCamlInt, OCamlException>> {
     let call_result: Result<OCaml<OCamlInt>, OCaml<OCamlException>> =
-        ocaml_function.try_call(cr, &0i64);
+        ocaml_function.try_call(cr, 0i64);
 
     match call_result {
         Ok(value) => {
@@ -539,7 +539,7 @@ pub fn rust_last_text(
 
 // --- Portfolio Management Types and Functions for OCaml Interop ---
 
-#[derive(FromOCaml, ToOCaml, DefaultOCamlMapping, OCamlDescriber, PartialEq, Eq)]
+#[derive(OCamlType, PartialEq, Eq)]
 pub enum Currency {
     USD,
     EUR,
@@ -549,21 +549,21 @@ pub enum Currency {
     ETH,
 }
 
-#[derive(FromOCaml, ToOCaml, DefaultOCamlMapping, OCamlDescriber)]
+#[derive(OCamlType)]
 pub struct Asset {
     pub symbol: String,
     pub name: String,
     pub currency: Currency,
 }
 
-#[derive(FromOCaml, ToOCaml, DefaultOCamlMapping, OCamlDescriber)]
+#[derive(OCamlType)]
 pub struct Position {
     pub asset: Asset,
     pub quantity: f64,
     pub price_per_unit: f64,
 }
 
-#[derive(FromOCaml, ToOCaml, OCamlDescriber)]
+#[derive(OCamlType)]
 pub struct Portfolio {
     pub id: String,
     pub name: String,

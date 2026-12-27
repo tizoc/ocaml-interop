@@ -5,8 +5,7 @@ use ocaml_interop::{OCaml, OCamlInt, OCamlRuntime, OCamlType, ToOCaml};
 #[derive(Clone, Debug, OCamlType)]
 pub struct Person {
     name: String,
-    #[ocaml(as_ = "OCamlInt")]
-    age: i64,
+    age: isize,
 }
 
 #[derive(Debug, OCamlType)]

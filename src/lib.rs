@@ -167,8 +167,7 @@ pub use crate::value::{OCaml, OCamlParam};
 ///
 /// #[ocaml_interop::export]
 /// pub fn process_bytes(cr: &mut OCamlRuntime, data: OCaml<OCamlBytes>) -> OCaml<OCamlInt> {
-///     let byte_slice: &[u8] = &data.to_rust::<Vec<u8>>();
-///     let length = byte_slice.len() as i64;
+///     let length = data.as_bytes().len() as i64;
 ///     length.to_ocaml(cr)
 /// }
 /// ```
@@ -214,7 +213,8 @@ pub use crate::value::{OCaml, OCamlParam};
 ///     *   `#[ocaml_interop::export(noalloc)]` for functions that must not trigger OCaml GC
 ///         allocations.
 ///     *   Requires the runtime argument to be `cr: &OCamlRuntime` (immutable).
-///     *   Implies `no_panic_catch`. Panics in `noalloc` functions lead to undefined behavior.
+///     *   Implies `no_panic_catch`. Panics in `noalloc` functions are not raised as OCaml
+///         exceptions: they abort the process, or are undefined behavior before Rust 1.81.
 ///     *   The corresponding OCaml `external` **must** be annotated with `[@@noalloc]`.
 ///     *   The user is responsible for ensuring no OCaml allocations occur in the Rust function body.
 ///

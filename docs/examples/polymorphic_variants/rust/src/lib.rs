@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 
-use ocaml_interop::{FromOCaml, OCaml, OCamlInt, OCamlRuntime, ToOCaml};
+use ocaml_interop::{FromOCaml, OCaml, OCamlRuntime, ToOCaml};
 
 #[derive(Debug, Clone, FromOCaml, ToOCaml)]
 #[ocaml(polymorphic_variant)]
@@ -8,11 +8,11 @@ pub enum Action {
     Start,
     Stop,
     #[ocaml(tag = "Set_speed")]
-    SetSpeed(#[ocaml(as_ = "OCamlInt")] i64),
+    SetSpeed(isize),
 }
 
 #[ocaml_interop::export]
-pub fn rust_create_action(cr: &mut OCamlRuntime, _unit: OCaml<()>) -> OCaml<Action> {
+pub fn rust_create_action(cr: &mut OCamlRuntime, _: OCaml<()>) -> OCaml<Action> {
     let action_rust = Action::SetSpeed(100);
     action_rust.to_ocaml(cr)
 }

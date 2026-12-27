@@ -79,8 +79,9 @@ provides implementations of [`ToOCaml<T>`](ToOCaml) and [`FromOCaml<T>`](FromOCa
         elements can then be converted to their Rust counterparts using `.to_rust()`.
 *   **Conversion from Rust to OCaml:**
     *   A Rust tuple `(RustTypeA, RustTypeB, ...)` can be converted to an
-        `OCaml<(OCamlTypeA, OCamlTypeB, ...)>` using `.to_ocaml(cr)` or, more commonly for
-        return values, to a `BoxRoot<(OCamlTypeA, OCamlTypeB, ...)>` using `.to_boxroot(cr)`.
+        `OCaml<(OCamlTypeA, OCamlTypeB, ...)>` using `.to_ocaml(cr)` (for returning from an
+        exported function) or to a `BoxRoot<(OCamlTypeA, OCamlTypeB, ...)>` using `.to_boxroot(cr)`
+        when it needs to stay rooted across OCaml allocations.
 
 **Example:**
 
@@ -104,10 +105,10 @@ field-by-field mapping.
         (e.g., `#[ocaml(as_ = "OCamlInt")] count: i64` to map a Rust `i64` field to OCaml's `int` type).
     *   **Crucially, the order of fields in your Rust struct must exactly match the order
         of fields in the OCaml record definition.**
-    *   Use `#[ocaml(as_ = "OCamlMarkerType")]` on the struct itself if the OCaml type name differs
-        from the Rust struct name. For example, if your Rust struct is `MyPersonStruct` and the 
-        OCaml record type should be represented as `OCamlPersonRecord`, use
-        `#[derive(ToOCaml, FromOCaml)] #[ocaml(as_ = "OCamlPersonRecord")] struct MyPersonStruct { ... }`.
+    *   Use `#[ocaml(as_ = "OCamlMarkerType")]` on the struct itself if you want to use a separate
+        Rust marker type (e.g., `OCaml<OCamlPerson>`) instead of `OCaml<Person>`. For example,
+        `#[derive(ToOCaml, FromOCaml)] #[ocaml(as_ = "OCamlPerson")] struct Person { ... }`.
+        It is not necessary when the OCaml type just has another name.
         If the Rust type is generic, the marker type gets the same parameters, unless they are written
         (e.g., `#[ocaml(as_ = "OCamlPair<T>")]`).
     *   To use the struct in the fields of others without an `as_` attribute in each one of them, derive
@@ -137,12 +138,11 @@ field-by-field mapping.
     [Part 8](crate::user_guides::part8_binding_generation).
 *   **Conversion Methods:**
     *   **From OCaml to Rust:** Once the [`FromOCaml<T>`](FromOCaml) trait is implemented via the derive macro,
-        an `OCaml<YourRecordMarker>` (where `YourRecordMarker` is the Rust marker type for the OCaml
-        record) can be converted to an instance of your Rust struct using the `.to_rust()` method.
+        an `OCaml<YourStruct>` can be converted to an instance of your Rust struct using `.to_rust()`.
     *   **From Rust to OCaml:** Similarly, with the [`ToOCaml<T>`](ToOCaml) trait implemented via the derive macro,
-        an instance of your Rust struct can be converted to `OCaml<YourRecordMarker>` using `.to_ocaml(cr)` or,
-        more commonly for return values from exported functions, to `BoxRoot<YourRecordMarker>` using
-        `.to_boxroot(cr)`.
+        an instance of your Rust struct can be converted to `OCaml<YourStruct>` using `.to_ocaml(cr)` (for
+        returning from an exported function) or to `BoxRoot<YourStruct>` using `.to_boxroot(cr)` when it needs
+        to stay rooted across OCaml allocations.
 
 **Example:**
 
@@ -162,11 +162,11 @@ between Rust enums and OCaml variants.
     *   OCaml constructors without arguments (e.g., `| Nothing`) map to Rust
         unit variants (e.g., `Nothing`).
     *   OCaml constructors with a single argument (e.g., `| IntVal of int`)
-        map to single-field tuple variants (e.g., `IntVal(#[ocaml(as_ = "OCamlInt")] i64)`—note
+        map to single-field tuple variants (e.g., `IntVal(isize)`, or
+        `IntVal(#[ocaml(as_ = "OCamlInt")] i64)` if you prefer `i64`—note
         that without `as_ = "OCamlInt"`, `i64` defaults to OCaml `int64`).
     *   OCaml constructors with multiple arguments (e.g., `| PairVal of string * int`)
-        map to multi-field tuple variants (e.g.,
-        `PairVal(String, #[ocaml(as_ = "OCamlInt")] i64)`).
+        map to multi-field tuple variants (e.g., `PairVal(String, isize)`).
     *   OCaml constructors with inline records (e.g., `| Rect of { w : float; h : float }`)
         map to struct variants (e.g., `Rect { w: f64, h: f64 }`). Inline records in OCaml
         constructors never use the flat-float-record layout; their float fields are always boxed.
@@ -196,31 +196,27 @@ between Rust enums and OCaml variants.
     //   | Retrying of int   (* Third constructor, one argument *)
 
     #[derive(Debug, PartialEq, ToOCaml, FromOCaml)]
-    #[ocaml(as_ = "OCamlStatus")]
     pub enum Status {
         Ok,
         Error(String),
-        Retrying(#[ocaml(as_ = "OCamlInt")] i64),
+        Retrying(isize),
     }
-
-    // Rust marker type for the OCaml `status`
-    pub enum OCamlStatus {}
     ```
 
     *   **Field Attribute Details:**
         *   For enum variants with data, use `#[ocaml(as_ = "OCamlType")]` attributes on fields
-            to specify the OCaml representation (e.g., `#[ocaml(as_ = "OCamlInt")]` for an OCaml
-            `int` that corresponds to a Rust `i64` field).
+            when you want to override the default mapping (e.g., `#[ocaml(as_ = "OCamlInt")]`
+            to map an `i64` field to OCaml `int` instead of `int64`).
         *   For variants without payloads, no attributes are needed.
-    *   **Enum Attribute:** Use `#[ocaml(as_ = "OCamlMarkerTypeName")]` on the enum itself if the Rust
-        enum and the OCaml marker type (used as `OCaml<OCamlMarkerTypeName>`) have different names.
+    *   **Enum Attribute:** Use `#[ocaml(as_ = "OCamlMarkerTypeName")]` on the enum itself if you want
+        to use a separate Rust marker type (e.g., `OCaml<OCamlStatus>`) instead of `OCaml<Status>`.
 
 *   **Conversion Methods:**
-    *   **From OCaml to Rust:** An `OCaml<YourVariantMarker>` is converted to
+    *   **From OCaml to Rust:** An `OCaml<YourEnum>` is converted to
         your Rust enum using `.to_rust()`.
     *   **From Rust to OCaml:** An instance of your Rust enum is converted to
-        `OCaml<YourVariantMarker>` using `.to_ocaml(cr)` or to
-        `BoxRoot<YourVariantMarker>` using `.to_boxroot(cr)`.
+        `OCaml<YourEnum>` using `.to_ocaml(cr)` or to
+        `BoxRoot<YourEnum>` using `.to_boxroot(cr)`.
 
 *   **OCaml Variant Tags:**
     *   OCaml constructors without arguments are represented as
@@ -267,8 +263,8 @@ for flexible data modeling and interoperability scenarios.
 *   **Enum-Level Attributes:**
     *   **`#[ocaml(polymorphic_variant)]`** - **Required**. Marks the enum as representing
         a polymorphic variant type. This distinguishes it from regular OCaml variants.
-    *   **`#[ocaml(as_ = "OCamlMarkerType")]`** - Optional. Specifies a custom OCaml marker
-        type name if different from the Rust enum name.
+    *   **`#[ocaml(as_ = "OCamlMarkerType")]`** - Optional. Uses a separate Rust marker type
+        (e.g., `OCaml<OCamlAction>`) instead of `OCaml<Action>`.
 
 *   **Variant-Level Attributes:**
     *   **`#[ocaml(tag = "custom_tag_name")]`** - Optional. Overrides the default tag name

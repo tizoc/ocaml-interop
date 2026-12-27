@@ -6,8 +6,7 @@ use ocaml_interop::{FromOCaml, OCaml, OCamlInt, OCamlRuntime, ToOCaml};
 #[derive(Debug, Clone, ToOCaml, FromOCaml)]
 struct Person {
     full_name: String,
-    #[ocaml(as_ = "OCamlInt")]
-    birth_year: i64,
+    birth_year: isize,
     is_active: bool,
 }
 

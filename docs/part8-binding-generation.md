@@ -15,13 +15,12 @@ have the layout that the conversions use.
 ### 8.2 Describe the Types
 
 ```rust
-use ocaml_interop::{OCaml, OCamlInt, OCamlRuntime, OCamlType, ToOCaml};
+use ocaml_interop::{OCaml, OCamlRuntime, OCamlType, ToOCaml};
 
 #[derive(OCamlType)]
 pub struct Person {
     name: String,
-    #[ocaml(as_ = "OCamlInt")]
-    age: i64,
+    age: isize,
 }
 
 #[derive(OCamlType)]
@@ -132,8 +131,8 @@ These attributes change the names:
 The parameters of a generic type need the bounds for the conversions, if it has them:
 
 ```rust
-# use ocaml_interop::{DefaultOCamlMapping, FromOCaml, OCamlDescriber, ToOCaml};
-#[derive(FromOCaml, ToOCaml, DefaultOCamlMapping, OCamlDescriber)]
+# use ocaml_interop::{DefaultOCamlMapping, FromOCaml, OCamlType, ToOCaml};
+#[derive(OCamlType)]
 struct Entry<T>
 where
     T: DefaultOCamlMapping + ToOCaml<T::OCamlType> + FromOCaml<T::OCamlType>,
@@ -157,7 +156,7 @@ different abstract type. The name is the one of `T`, and `ty_as` chooses a diffe
 
 ```rust,ignore
 #[ocaml_interop::export]
-pub fn create_counter(cr: &mut OCamlRuntime, _unit: OCaml<()>) -> OCaml<DynBox<Mutex<u64>>> {
+pub fn create_counter(cr: &mut OCamlRuntime, _: OCaml<()>) -> OCaml<DynBox<Mutex<u64>>> {
     OCaml::box_value(cr, Mutex::new(0))
 }
 
@@ -169,8 +168,8 @@ A type that borrows its data has the same OCaml type as the one that owns it. On
 has to be described:
 
 ```rust
-# use ocaml_interop::{FromOCaml, OCamlDescriber, ToOCaml};
-#[derive(FromOCaml, ToOCaml, OCamlDescriber)]
+# use ocaml_interop::{OCamlType, ToOCaml};
+#[derive(OCamlType)]
 struct Message {
     text: String,
 }
@@ -178,7 +177,6 @@ struct Message {
 #[derive(ToOCaml)]
 #[ocaml(as_ = "Message")]
 struct MessageRef<'a> {
-    #[ocaml(as_ = "String")]
     text: &'a str,
 }
 ```

@@ -65,7 +65,7 @@ type my_variant =
 #[derive(ToOCaml, FromOCaml)]
 enum MyEnum {
     EmptyTag,
-    TagWithInt(#[ocaml(as_ = "OCamlInt")] i64),
+    TagWithInt(isize),
 }
 
 // ...
@@ -127,7 +127,8 @@ root.external_as(
 print!("{}", root.render()?);
 ```
 
-The types are generated too. See the
+The types are generated too—derive `OCamlType` on your structs and enums to implement conversions
+and type descriptions together. See the
 [guide](https://docs.rs/ocaml-interop/latest/ocaml_interop/user_guides/part8_binding_generation/).
 
 ## Crates in this repository
