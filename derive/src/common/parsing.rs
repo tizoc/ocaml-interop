@@ -3,15 +3,12 @@
 use proc_macro2::{Span, TokenStream};
 use quote::quote;
 use syn::{
-    spanned::Spanned, Data, DeriveInput, Expr, ExprLit, Fields, FnArg, Generics, Ident, Lit,
-    PathArguments, ReturnType, Type,
+    spanned::Spanned, Data, DeriveInput, Error, Expr, ExprLit, Fields, FnArg, Generics, Ident, Lit,
+    PathArguments, Result, ReturnType, Type,
 };
 
 use crate::{
-    common::{
-        attr_parsing::OCamlAttributes,
-        error::{OCamlInteropError, Result},
-    },
+    common::attr_parsing::{attribute_error, OCamlAttributes},
     export::core::{InteropTypeDetail, PrimitiveInteropType, ProcessedArg},
 };
 
@@ -80,9 +77,9 @@ pub fn parse_field(field: &syn::Field) -> Result<FieldRep> {
 
     let ocaml_as_type_override_ts = if let Some(as_val_str) = &attrs.as_ {
         as_val_str.parse::<TokenStream>().map(Some).map_err(|e| {
-            OCamlInteropError::type_error_spanned(
+            Error::new(
+                field.span(),
                 format!("Failed to parse OCaml type override '{as_val_str}': {e}"),
-                field,
             )
         })?
     } else {
@@ -190,8 +187,8 @@ pub fn parse_input(derive_input: DeriveInput) -> Result<TypeRep> {
     let ocaml_target_type_ts = match &type_attrs.as_ {
         Some(as_val_str) => {
             let target_type = syn::parse_str::<Type>(as_val_str).map_err(|e| {
-                OCamlInteropError::attribute_error_spanned(
-                    Some("as_"),
+                attribute_error(
+                    "as_",
                     format!("Failed to parse type string '{as_val_str}' from attribute #[ocaml(as_ = \"...\")]: {e}"),
                     &derive_input,
                 )
@@ -220,9 +217,9 @@ pub fn parse_input(derive_input: DeriveInput) -> Result<TypeRep> {
         Data::Struct(data_struct) => parse_struct_data(data_struct)?,
         Data::Enum(data_enum) => parse_enum_data(data_enum, &type_attrs)?,
         Data::Union(data_union) => {
-            return Err(OCamlInteropError::type_error_spanned(
+            return Err(Error::new(
+                data_union.union_token.span(),
                 "Unions are not supported by OCaml interop derive macros",
-                &data_union.union_token,
             ));
         }
     };
@@ -239,10 +236,7 @@ pub fn parse_input(derive_input: DeriveInput) -> Result<TypeRep> {
 // --- Shared Type Parsing Utilities ---
 
 /// Maps a Rust primitive type to the corresponding OCaml interop primitive type
-pub fn get_primitive_type(
-    type_name: &str,
-    user_type: &syn::Type,
-) -> std::result::Result<PrimitiveInteropType, syn::Error> {
+pub fn get_primitive_type(type_name: &str, user_type: &syn::Type) -> Result<PrimitiveInteropType> {
     use PrimitiveInteropType::*;
     match type_name {
         "f64" => Ok(F64),
@@ -250,7 +244,7 @@ pub fn get_primitive_type(
         "i32" => Ok(I32),
         "bool" => Ok(Bool),
         "isize" => Ok(ISize),
-        _ => Err(syn::Error::new_spanned(
+        _ => Err(Error::new_spanned(
             user_type,
             format!("Unsupported primitive type: `{type_name}`"),
         )),
@@ -261,16 +255,16 @@ pub fn get_primitive_type(
 pub fn extract_inner_type_from_path(
     type_path: &syn::TypePath,
     expected_wrapper_ident: &str,
-) -> std::result::Result<Box<syn::Type>, syn::Error> {
+) -> Result<Box<syn::Type>> {
     let last_segment = type_path.path.segments.last().ok_or_else(|| {
-        syn::Error::new_spanned(
+        Error::new_spanned(
             type_path,
             format!("Type path for {expected_wrapper_ident} must have segments"),
         )
     })?;
 
     if last_segment.ident != expected_wrapper_ident {
-        return Err(syn::Error::new_spanned(
+        return Err(Error::new_spanned(
             type_path,
             format!(
                 "Expected type wrapper {expected_wrapper_ident}, found {}",
@@ -287,13 +281,13 @@ pub fn extract_inner_type_from_path(
                 _ => None,
             });
             inner_type.ok_or_else(|| {
-                syn::Error::new_spanned(
+                Error::new_spanned(
                     &last_segment.arguments,
                     format!("{expected_wrapper_ident}<T> type argument T is missing or not a type"),
                 )
             })
         }
-        _ => Err(syn::Error::new_spanned(
+        _ => Err(Error::new_spanned(
             &last_segment.arguments,
             format!("{expected_wrapper_ident}<T> type argument T must be angle bracketed"),
         )),
@@ -304,17 +298,18 @@ pub fn extract_inner_type_from_path(
 pub fn process_path_type(
     type_path: &syn::TypePath,
     user_type: &syn::Type,
-) -> std::result::Result<InteropTypeDetail, syn::Error> {
+) -> Result<InteropTypeDetail> {
     if type_path.qself.is_some() {
-        return Err(syn::Error::new_spanned(
+        return Err(Error::new_spanned(
             type_path,
             "Qualified self types are not supported.",
         ));
     }
 
-    let last_segment = type_path.path.segments.last().ok_or_else(|| {
-        syn::Error::new_spanned(type_path, "Invalid type: Type path has no segments.")
-    })?;
+    let last_segment =
+        type_path.path.segments.last().ok_or_else(|| {
+            Error::new_spanned(type_path, "Invalid type: Type path has no segments.")
+        })?;
 
     let ident_str = last_segment.ident.to_string();
 
@@ -340,7 +335,7 @@ pub fn process_path_type(
             let inner_type = extract_inner_type_from_path(type_path, "BoxRoot")?;
             Ok(InteropTypeDetail::BoxRoot { inner_type })
         }
-        _ => Err(syn::Error::new_spanned(
+        _ => Err(Error::new_spanned(
             user_type,
             format!(
                 "Unsupported type identifier: `{ident_str}`. Must be a primitive, OCaml<T>, or BoxRoot<T> (for arguments).",
@@ -350,9 +345,7 @@ pub fn process_path_type(
 }
 
 /// Determines the interoperation type details for a given Rust type
-pub fn get_interop_type_detail(
-    user_type: &syn::Type,
-) -> std::result::Result<InteropTypeDetail, syn::Error> {
+pub fn get_interop_type_detail(user_type: &syn::Type) -> Result<InteropTypeDetail> {
     match user_type {
         // Handle unit type - ()
         Type::Tuple(type_tuple) if type_tuple.elems.is_empty() => {
@@ -361,7 +354,7 @@ pub fn get_interop_type_detail(
 
         // Handle other tuple types - (A, B, ...)
         Type::Tuple(type_tuple) => {
-            Err(syn::Error::new_spanned(
+            Err(Error::new_spanned(
                 type_tuple,
                 "Tuple types are not directly supported. For multiple return values, consider returning a struct wrapped in OCaml<T>.",
             ))
@@ -373,13 +366,13 @@ pub fn get_interop_type_detail(
         }
 
         // Handle reference types
-        Type::Reference(type_ref) => Err(syn::Error::new_spanned(
+        Type::Reference(type_ref) => Err(Error::new_spanned(
             type_ref,
             "Reference types are not directly supported. Consider using OCaml<T> or BoxRoot<T>.",
         )),
 
         // Handle all other types
-        _ => Err(syn::Error::new_spanned(
+        _ => Err(Error::new_spanned(
             user_type,
             format!(
                 "Unsupported type structure: `{}`. Must be a primitive, OCaml<T>, BoxRoot<T> (for arguments), or `()` (for return types).",
@@ -390,7 +383,7 @@ pub fn get_interop_type_detail(
 }
 
 /// Processes a single user-provided (non-runtime) function argument
-pub fn process_extern_argument(arg_input: &FnArg) -> std::result::Result<ProcessedArg, syn::Error> {
+pub fn process_extern_argument(arg_input: &FnArg) -> Result<ProcessedArg> {
     if let FnArg::Typed(pat_type) = arg_input {
         let original_pat = &pat_type.pat;
         let original_ty = &pat_type.ty;
@@ -403,7 +396,7 @@ pub fn process_extern_argument(arg_input: &FnArg) -> std::result::Result<Process
             original_rust_type: (*original_ty).clone(),
         })
     } else {
-        Err(syn::Error::new_spanned(
+        Err(Error::new_spanned(
             arg_input,
             "Receiver arguments (`self`) are not supported in ocaml_interop::export functions.",
         ))
@@ -413,7 +406,7 @@ pub fn process_extern_argument(arg_input: &FnArg) -> std::result::Result<Process
 /// Processes the return type of the user's function
 pub fn process_return_type(
     original_fn_return_type_ast: &ReturnType,
-) -> std::result::Result<(InteropTypeDetail, syn::Type), syn::Error> {
+) -> Result<(InteropTypeDetail, syn::Type)> {
     let user_return_type_ast: syn::Type = match original_fn_return_type_ast {
         ReturnType::Default => syn::parse_quote! { () },
         ReturnType::Type(_, ty_box) => (**ty_box).clone(),
@@ -428,13 +421,13 @@ pub fn check_duplicate_attr(
     attr_name: &str,
     meta_path: &syn::Path,
     span: &Option<proc_macro2::Span>,
-) -> std::result::Result<(), syn::Error> {
+) -> Result<()> {
     if let Some(prev_span) = span {
-        let mut err = syn::Error::new_spanned(
+        let mut err = Error::new_spanned(
             meta_path,
             format!("'{attr_name}' attribute specified multiple times"),
         );
-        err.combine(syn::Error::new(
+        err.combine(Error::new(
             *prev_span,
             format!("previous '{attr_name}' attribute here"),
         ));
@@ -448,10 +441,10 @@ pub fn check_duplicate_attr(
 pub fn process_flag_attribute(
     meta: &syn::Meta,
     attr_name: &str,
-) -> std::result::Result<(bool, Option<proc_macro2::Span>), syn::Error> {
+) -> Result<(bool, Option<proc_macro2::Span>)> {
     match meta {
         syn::Meta::Path(path) => Ok((true, Some(path.span()))),
-        _ => Err(syn::Error::new_spanned(
+        _ => Err(Error::new_spanned(
             meta,
             format!("'{attr_name}' attribute should be a bare path (e.g., #[attr({attr_name})]), not a name-value or list")
         )),
@@ -463,13 +456,13 @@ pub fn process_flag_attribute(
 pub fn parse_string_literal_attribute(
     meta_name_value: &syn::MetaNameValue,
     attr_name: &str,
-) -> std::result::Result<String, syn::Error> {
+) -> Result<String> {
     match &meta_name_value.value {
         Expr::Lit(ExprLit {
             lit: Lit::Str(lit_str),
             ..
         }) => Ok(lit_str.value()),
-        _ => Err(syn::Error::new_spanned(
+        _ => Err(Error::new_spanned(
             &meta_name_value.value,
             format!(
                 "'{attr_name}' attribute value must be a string literal (e.g., {attr_name} = \"value\")"

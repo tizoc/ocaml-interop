@@ -2,7 +2,7 @@
 
 use proc_macro2::TokenStream;
 use quote::{format_ident, quote};
-use syn::{DeriveInput, Ident};
+use syn::{DeriveInput, Ident, Result};
 
 use crate::common::{
     field_processing::{
@@ -12,7 +12,7 @@ use crate::common::{
     parsing::{parse_input, EnumKind, TypeRep, TypeRepData, VariantKind},
     polytag_utils::generate_hash_variant_call,
     representation::{generate_float_record_flag, generate_transparent_check, implement_record},
-    validation, OCamlInteropError, Result,
+    validation,
 };
 
 /// Generates a conversion error message for enum variants
@@ -383,7 +383,7 @@ fn codegen_enum_impl(
 
 /// Main entry point for expanding the FromOCaml derive macro
 pub fn expand_from_ocaml(input: TokenStream) -> Result<TokenStream> {
-    let derive_input = syn::parse2::<DeriveInput>(input).map_err(OCamlInteropError::Syn)?;
+    let derive_input = syn::parse2::<DeriveInput>(input)?;
     let type_rep = parse_input(derive_input)?;
 
     validation::validate_type_rep(&type_rep)?;

@@ -5,7 +5,9 @@ use std::collections::{HashMap, HashSet};
 use heck::ToSnakeCase;
 use proc_macro2::{Span, TokenStream, TokenTree};
 use quote::{quote, ToTokens};
-use syn::{ext::IdentExt, fold::Fold, DeriveInput, Ident, Lifetime, Type};
+use syn::{
+    ext::IdentExt, fold::Fold, spanned::Spanned, DeriveInput, Error, Ident, Lifetime, Result, Type,
+};
 
 use crate::common::{
     parsing::{parse_input, EnumKind, FieldRep, TypeRep, TypeRepData, VariantKind, VariantRep},
@@ -13,7 +15,7 @@ use crate::common::{
         generate_transparent_check, implement_described_record, implement_representation,
         known_float_record, rust_type,
     },
-    validation, OCamlInteropError, Result,
+    validation,
 };
 
 /// Replaces the parameters of a generic type in the types of its fields.
@@ -24,7 +26,7 @@ struct ParameterReplacer {
     types: HashMap<Ident, Type>,
     lifetimes: HashSet<Ident>,
     /// The first type that can't be replaced
-    error: Option<OCamlInteropError>,
+    error: Option<Error>,
 }
 
 impl ParameterReplacer {
@@ -98,12 +100,12 @@ impl ParameterReplacer {
     /// If the user implemented the trait for `OCamlVar`, it would be the one in that implementation.
     fn reject_associated_type(&mut self, tokens: &impl ToTokens) {
         self.error.get_or_insert_with(|| {
-            OCamlInteropError::type_error_spanned(
+            Error::new(
+                tokens.span(),
                 "The OCaml type of this field depends on a type parameter in a way that a declaration in \
                  OCaml can't express. Choose the type with `#[ocaml(as_ = \"...\")]`, add another type \
                  parameter for it, or implement `OCamlDescriber` for each instance instead of deriving \
                  it",
-                tokens,
             )
         });
     }
@@ -146,9 +148,9 @@ impl Fold for ParameterReplacer {
 /// The names of the type variables, in the same order as the type parameters
 fn type_variables(generics: &syn::Generics) -> Result<Vec<char>> {
     if let Some(param) = generics.const_params().next() {
-        return Err(OCamlInteropError::type_error_spanned(
+        return Err(Error::new(
+            param.span(),
             "Types with const parameters are not supported by `OCamlDescriber`",
-            param,
         ));
     }
 
@@ -157,9 +159,9 @@ fn type_variables(generics: &syn::Generics) -> Result<Vec<char>> {
         .enumerate()
         .map(|(idx, param)| {
             ('a'..='z').nth(idx).ok_or_else(|| {
-                OCamlInteropError::type_error_spanned(
+                Error::new(
+                    param.span(),
                     "`OCamlDescriber` supports up to 26 type parameters",
-                    param,
                 )
             })
         })
@@ -247,11 +249,11 @@ fn describe_struct(
         let name = type_rep.ident.unraw().to_string();
         // It would be found when the bindings are generated, but there is no attribute to solve it
         if !name.is_ascii() || !name.starts_with(|c: char| c.is_ascii_uppercase()) {
-            return Err(OCamlInteropError::type_error_spanned(
+            return Err(Error::new(
+                type_rep.ident.span(),
                 "The name of this type is also the one of its constructor in OCaml, where it has to \
                  start with an uppercase letter and have only ASCII characters. Rename the type, or \
                  use `#[ocaml(transparent)]` if it doesn't need a constructor",
-                &type_rep.ident,
             ));
         }
         let ty = describe_field_type(&fields[0], replacer)?;

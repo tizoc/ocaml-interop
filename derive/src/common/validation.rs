@@ -1,28 +1,25 @@
 // SPDX-License-Identifier: MIT
 
+use std::fmt::Display;
+
 use proc_macro2::Span;
+use syn::{Error, Result};
 
 use crate::common::attr_parsing::OCamlAttributes;
 use crate::common::parsing::{EnumKind, FieldRep, TypeRep, TypeRepData, VariantKind, VariantRep};
-use crate::common::{OCamlInteropError, Result};
 
 /// Creates an error for when an attribute is used in the wrong context
 pub fn invalid_attribute_use(
-    attribute_name: impl Into<String>,
-    context: impl Into<String>,
-    expected_context: impl Into<String>,
+    attribute_name: impl Display,
+    context: impl Display,
+    expected_context: impl Display,
     span: Span,
-) -> OCamlInteropError {
-    let attr_name = attribute_name.into();
-    OCamlInteropError::validation_error(
-        format!(
-            "#[ocaml({attr_name})] is only applicable on {}, but was used on {}.",
-            expected_context.into(),
-            context.into()
-        ),
-        span,
-        Some(format!("attribute validation: {attr_name}")),
-    )
+) -> Error {
+    let message = format!(
+        "attribute validation: {attribute_name}: #[ocaml({attribute_name})] is only applicable on \
+         {expected_context}, but was used on {context}."
+    );
+    Error::new(span, message)
 }
 
 /// Validates that the `#[ocaml(polymorphic_variant)]` attribute is only used on enums
@@ -31,7 +28,7 @@ pub fn validate_polymorphic_kind(type_rep: &TypeRep) -> Result<()> {
         && !matches!(&type_rep.data, TypeRepData::Enum { .. })
     {
         return Err(invalid_attribute_use(
-            "polymorphic_variant".to_string(),
+            "polymorphic_variant",
             "non-enum type",
             "enum types only",
             type_rep.ident.span(),
@@ -47,7 +44,7 @@ pub fn validate_transparent_attribute(type_rep: &TypeRep) -> Result<()> {
 
     let TypeRepData::Struct { fields } = &type_rep.data else {
         return Err(invalid_attribute_use(
-            "transparent".to_string(),
+            "transparent",
             "non-struct type",
             "single-field tuple structs only",
             type_rep.ident.span(),
@@ -56,7 +53,7 @@ pub fn validate_transparent_attribute(type_rep: &TypeRep) -> Result<()> {
 
     if fields.len() != 1 || fields[0].ident.is_some() {
         return Err(invalid_attribute_use(
-            "transparent".to_string(),
+            "transparent",
             format!("type '{}'", type_rep.ident),
             "single-field tuple structs only",
             type_rep.ident.span(),
@@ -69,11 +66,9 @@ pub fn validate_transparent_attribute(type_rep: &TypeRep) -> Result<()> {
 /// Validates that the `#[ocaml(tag="...")]` attribute is only used on polymorphic enum variants
 pub fn validate_tag_attribute(variant_rep: &VariantRep, enum_kind: EnumKind) -> Result<()> {
     if enum_kind == EnumKind::Polymorphic && variant_rep.attrs.name.is_some() {
-        return Err(OCamlInteropError::validation_error(
-            "The variants of a polymorphic enum are renamed with #[ocaml(tag = \"...\")]"
-                .to_string(),
+        return Err(Error::new(
             variant_rep.span,
-            None::<String>,
+            "The variants of a polymorphic enum are renamed with #[ocaml(tag = \"...\")]",
         ));
     }
 
@@ -94,7 +89,7 @@ pub fn validate_tag_attribute(variant_rep: &VariantRep, enum_kind: EnumKind) -> 
 fn validate_attribute_names(
     attrs: &OCamlAttributes,
     supported: &[&str],
-    context: impl Into<String>,
+    context: impl Display,
     span: Span,
 ) -> Result<()> {
     let Some(name) = attrs.names().find(|name| !supported.contains(name)) else {
@@ -130,10 +125,9 @@ fn validate_field_attributes(fields: &[FieldRep], has_names: bool) -> Result<()>
 pub fn validate_enum_has_variants(type_rep: &TypeRep) -> Result<()> {
     if let TypeRepData::Enum { variants, .. } = &type_rep.data {
         if variants.is_empty() {
-            return Err(OCamlInteropError::validation_error(
-                "Empty enums are not supported in OCaml interop".to_string(),
+            return Err(Error::new(
                 type_rep.ident.span(),
-                Some("enum must have at least one variant".to_string()),
+                "enum must have at least one variant: Empty enums are not supported in OCaml interop",
             ));
         }
     }
@@ -153,10 +147,9 @@ pub fn validate_block_variants_count(type_rep: &TypeRep) -> Result<()> {
     {
         let mut with_fields = variants.iter().filter(|v| v.kind != VariantKind::Unit);
         if let Some(variant_rep) = with_fields.nth(MAX_BLOCK_VARIANTS) {
-            return Err(OCamlInteropError::validation_error(
-                format!("OCaml supports at most {MAX_BLOCK_VARIANTS} variants with fields"),
+            return Err(Error::new(
                 variant_rep.span,
-                None::<String>,
+                format!("OCaml supports at most {MAX_BLOCK_VARIANTS} variants with fields"),
             ));
         }
     }

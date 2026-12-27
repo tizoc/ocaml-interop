@@ -2,7 +2,7 @@
 
 use proc_macro2::{Span, TokenStream};
 use quote::quote;
-use syn::{DeriveInput, Ident};
+use syn::{DeriveInput, Ident, Result};
 
 use crate::common::{
     field_processing::{
@@ -13,7 +13,7 @@ use crate::common::{
     parsing::{parse_input, EnumKind, TypeRep, TypeRepData, VariantKind},
     polytag_utils::generate_polytag_hash,
     representation::{generate_float_record_flag, generate_transparent_check, implement_record},
-    validation, OCamlInteropError, Result,
+    validation,
 };
 
 /// Generates a unit variant match arm for both regular and polymorphic enums
@@ -355,7 +355,7 @@ fn codegen_to_ocaml(type_rep: &TypeRep) -> TokenStream {
 }
 
 pub fn expand_to_ocaml(input: TokenStream) -> Result<TokenStream> {
-    let derive_input = syn::parse2::<DeriveInput>(input).map_err(OCamlInteropError::Syn)?;
+    let derive_input = syn::parse2::<DeriveInput>(input)?;
     let type_rep = parse_input(derive_input)?;
 
     validation::validate_type_rep(&type_rep)?;

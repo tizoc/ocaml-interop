@@ -11,7 +11,7 @@ use crate::{
 use quote::quote;
 
 #[track_caller]
-fn assert_error<T>(result: crate::common::Result<T>, expected: &str) {
+fn assert_error<T>(result: syn::Result<T>, expected: &str) {
     let error = result.err().expect("Expected an error").to_string();
     assert!(error.contains(expected), "Unexpected error: {error}");
 }

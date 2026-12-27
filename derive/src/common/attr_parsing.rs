@@ -1,7 +1,15 @@
 // SPDX-License-Identifier: MIT
 
-use crate::common::{OCamlInteropError, Result};
-use syn::{punctuated::Punctuated, Attribute, Expr, Lit, Meta, Token};
+use std::fmt::Display;
+
+use syn::{
+    punctuated::Punctuated, spanned::Spanned, Attribute, Error, Expr, Lit, Meta, Result, Token,
+};
+
+/// An error about the attribute `name`, in the position of `item`
+pub fn attribute_error(name: &str, message: impl Display, item: &impl Spanned) -> Error {
+    Error::new(item.span(), format!("Attribute '{name}': {message}"))
+}
 
 /// Struct to hold parsed OCaml attributes from #[ocaml(...)] annotations.
 #[derive(Default, Debug)]
@@ -19,14 +27,14 @@ impl OCamlAttributes {
         match expr {
             Expr::Lit(expr_lit) => match &expr_lit.lit {
                 Lit::Str(lit_str) => Ok(lit_str.value()),
-                _ => Err(OCamlInteropError::attribute_error_spanned(
-                    Some(attr_name),
+                _ => Err(attribute_error(
+                    attr_name,
                     format!("Expected string literal for '{attr_name}'"),
                     &expr_lit.lit,
                 )),
             },
-            _ => Err(OCamlInteropError::attribute_error_spanned(
-                Some(attr_name),
+            _ => Err(attribute_error(
+                attr_name,
                 format!("Expected literal expression for '{attr_name}'"),
                 expr,
             )),
@@ -50,8 +58,8 @@ impl OCamlAttributes {
             "as_" => &mut ocaml_attrs.as_,
             "tag" => &mut ocaml_attrs.tag,
             _ => {
-                return Err(OCamlInteropError::attribute_error_spanned(
-                    Some(name),
+                return Err(attribute_error(
+                    &name,
                     "Unknown attribute in #[ocaml(...)]",
                     &name_value.path,
                 ));
@@ -59,15 +67,15 @@ impl OCamlAttributes {
         };
 
         if attr_str.is_some() {
-            return Err(Self::repeated_attribute(name, &name_value.path));
+            return Err(Self::repeated_attribute(&name, &name_value.path));
         }
         *attr_str = Some(Self::parse_string_attribute(&name, value)?);
         Ok(())
     }
 
-    fn repeated_attribute(name: String, path: &syn::Path) -> OCamlInteropError {
+    fn repeated_attribute(name: &str, path: &syn::Path) -> Error {
         let message = format!("`{name}` is used more than once in #[ocaml(...)]");
-        OCamlInteropError::attribute_error_spanned(Some(name), message, path)
+        attribute_error(name, message, path)
     }
 
     /// Parse all OCaml attributes from a list of attributes
@@ -103,24 +111,23 @@ impl OCamlAttributes {
                             "polymorphic_variant" => &mut ocaml_attrs.polymorphic_variant,
                             "transparent" => &mut ocaml_attrs.transparent,
                             _ => {
-                                return Err(OCamlInteropError::attribute_error_spanned(
-                                    Some(name),
+                                return Err(attribute_error(
+                                    &name,
                                     "Unknown flag attribute in #[ocaml(...)]",
                                     &path,
                                 ));
                             }
                         };
                         if std::mem::replace(flag, true) {
-                            return Err(Self::repeated_attribute(name, &path));
+                            return Err(Self::repeated_attribute(&name, &path));
                         }
                     }
 
                     // Handle unsupported attribute formats
                     _ => {
-                        return Err(OCamlInteropError::attribute_error_spanned(
-                            None::<String>,
+                        return Err(Error::new(
+                            nested_meta.span(),
                             "Unsupported attribute format inside #[ocaml(...)]",
-                            &nested_meta,
                         ));
                     }
                 }

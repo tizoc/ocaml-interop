@@ -144,7 +144,7 @@ pub fn ocaml_type_derive(input: TokenStream) -> TokenStream {
         .into()
 }
 
-fn expand_ocaml_type(input: TokenStream2) -> common::Result<TokenStream2> {
+fn expand_ocaml_type(input: TokenStream2) -> syn::Result<TokenStream2> {
     // Only the first error, because the others could be the same one
     let to_ocaml = to_ocaml::codegen::expand_to_ocaml(input.clone())?;
     let from_ocaml = from_ocaml::codegen::expand_from_ocaml(input.clone())?;
