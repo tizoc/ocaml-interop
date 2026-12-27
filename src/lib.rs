@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 
-#![doc(html_root_url = "https://docs.rs/ocaml-interop/0.13.0")]
+#![doc(html_root_url = "https://docs.rs/ocaml-interop/0.13.1")]
 
 //! _Zinc-iron alloy coating is used in parts that need very good corrosion protection._
 //!
