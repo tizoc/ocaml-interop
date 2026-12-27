@@ -3,12 +3,14 @@
  (modules ocaml_rust_caller generated_bindings)
  (libraries alcotest base callable_rust threads.posix))
 
-; Runs both as native code and as bytecode
+; Runs as native code, as bytecode, and as bytecode with the Rust library linked in the program.
+; The last one is what `dune utop` does, and it fails if the library needs something that only the
+; native runtime has, like `caml_startup`.
 
 (executables
  (names bytecode_stubs)
  (modules bytecode_stubs)
- (modes byte exe)
+ (modes byte exe byte_complete)
  (libraries alcotest callable_rust threads.posix))
 
 ; The generated code must be valid with all the warnings enabled, except the ones about
@@ -40,6 +42,11 @@
  (alias runtest)
  (action
   (run ./bytecode_stubs.exe)))
+
+(rule
+ (alias runtest)
+ (action
+  (run ./bytecode_stubs.bc.exe)))
 
 (rule
  (alias runtest)

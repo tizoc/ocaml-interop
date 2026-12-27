@@ -41,4 +41,4 @@ test-all: test test-examples
 lint:
 	cargo fmt --all --check
 	cargo clippy -p ocaml-interop -p ocaml-interop-bindgen -p ocaml-interop-derive -p ocaml-interop-inspect -p ocaml-interop-dune-builder \
-		--all-targets --features=ocaml-interop/without-ocamlopt,ocaml-interop/no-caml-startup -- -D warnings
+		--all-targets --features=ocaml-interop/without-ocamlopt -- -D warnings

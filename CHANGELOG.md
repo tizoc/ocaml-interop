@@ -66,6 +66,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Breaking**: `OCamlRuntimeStartupGuard` can't be used as an `OCamlRuntime` anymore. The domain lock is not
   held through the guard, so the program crashed when it was. Use `OCamlRuntime::with_domain_lock` instead.
 - **Breaking**: The types `OCamlFn1` to `OCamlFn5`. The functions declared with `ocaml!` don't have those types.
+- **Breaking**: The `no-caml-startup` feature and the `OCAML_INTEROP_NO_CAML_STARTUP` environment variable. They are not
+  necessary anymore to use a library in `dune utop`.
 
 ### Fixed
 
@@ -112,6 +114,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Breaking**: `#[ocaml_interop::export]` rejects `#[export_name = "..."]`. It was ignored.
 - `#[allow(...)]` and `#[expect(...)]` in a function with `#[ocaml_interop::export]` also apply to the other functions that
   the macro generates. There were warnings about them, for example if the function uses a deprecated type.
+- Libraries for OCaml programs can be linked with the bytecode runtime, for example by `dune utop`, without any
+  configuration (issue #34). There was a linking error about `caml_startup`.
 
 ## [0.12.0] - 2025-05-16
 

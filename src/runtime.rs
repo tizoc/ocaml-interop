@@ -5,7 +5,7 @@ use std::{
     marker::PhantomData,
     ops::{Deref, DerefMut},
     sync::{
-        atomic::{AtomicU8, Ordering},
+        atomic::{AtomicBool, AtomicU8, Ordering},
         Mutex, MutexGuard, PoisonError,
     },
 };
@@ -82,36 +82,31 @@ impl OCamlRuntime {
     /// OCaml runtime shutdown and release resources once dropped.
     ///
     /// Returns `Err(String)` if called more than once.
+    // The bytecode runtime of OCaml doesn't have `caml_startup`, so the libraries for OCaml programs
+    // can't have a reference to it, or they can't be linked in `dune utop`. Being `inline`, this
+    // function is only compiled in the programs that call it.
+    #[inline]
     pub fn init() -> Result<OCamlRuntimeStartupGuard, String> {
-        #[cfg(not(feature = "no-caml-startup"))]
+        static INIT_CALLED: AtomicBool = AtomicBool::new(false);
+
+        if INIT_CALLED
+            .compare_exchange(false, true, Ordering::SeqCst, Ordering::SeqCst)
+            .is_err()
         {
-            use std::sync::atomic::{AtomicBool, Ordering};
-
-            static INIT_CALLED: AtomicBool = AtomicBool::new(false);
-
-            if INIT_CALLED
-                .compare_exchange(false, true, Ordering::SeqCst, Ordering::SeqCst)
-                .is_err()
-            {
-                return Err("OCaml runtime already initialized".to_string());
-            }
-            unsafe {
-                let arg0 = c"ocaml".as_ptr() as *const ocaml_sys::Char;
-                let args = [arg0, core::ptr::null()];
-                ocaml_sys::caml_startup(args.as_ptr());
-                ocaml_boxroot_sys::boxroot_setup();
-                ocaml_sys::caml_enter_blocking_section();
-            }
-            RUNTIME_STATE.store(RUNTIME_RUNNING, Ordering::Release);
-
-            Ok(OCamlRuntimeStartupGuard {
-                _not_send_sync: PhantomData,
-            })
+            return Err("OCaml runtime already initialized".to_string());
         }
-        #[cfg(feature = "no-caml-startup")]
-        return Err(
-            "Rust code called from OCaml should not try to initialize the runtime".to_string(),
-        );
+        unsafe {
+            let arg0 = c"ocaml".as_ptr() as *const ocaml_sys::Char;
+            let args = [arg0, core::ptr::null()];
+            ocaml_sys::caml_startup(args.as_ptr());
+            ocaml_boxroot_sys::boxroot_setup();
+            ocaml_sys::caml_enter_blocking_section();
+        }
+        RUNTIME_STATE.store(RUNTIME_RUNNING, Ordering::Release);
+
+        Ok(OCamlRuntimeStartupGuard {
+            _not_send_sync: PhantomData,
+        })
     }
 
     /// Release the OCaml runtime lock, call `f`, and re-acquire the OCaml runtime lock.
